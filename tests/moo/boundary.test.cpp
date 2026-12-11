@@ -4,6 +4,7 @@
 // saturating, NaN to 0), and a number converts back the same way (docs/DESIGN.md "Boundary").
 
 #include "moo_number.h"
+#include "MooHostFloat.h"
 #include "moo.h"
 #include "MooWide.h"
 #include "doctest.h"
@@ -17,8 +18,11 @@
 
 TEST_SUITE_BEGIN("boundary");
 
+// the golden hash of BoundaryBitsDeterminismHash, the same on every platform
+static const uint64_t kBoundaryBitsHash = 671346716736810174ull;
+
 // The boundary out of the VM: moo_numtofloatbits / moo_numtodoublebits (Common/include/moo_number.h)
-// and moo_tofloat / moo_todouble (VM/include/moo.h) encode a Q48.16 value to the nearest IEEE-754
+// and moo_tofloatbits / moo_todoublebits (VM/include/moo.h; the tests reach them through tests/MooHostFloat.h) encode a Q48.16 value to the nearest IEEE-754
 // binary32 / binary64 bit pattern, ties to even, in integer arithmetic (docs/DESIGN.md, "Boundary").
 // The oracle in this file recomputes the bits from first principles in MooWide 128-bit arithmetic
 // (tests/MooWide.h), never __int128 and never the function under test.
@@ -105,7 +109,7 @@ uint64_t refDoubleBits(uint64_t m, bool neg)
     return neg ? bits | 0x8000000000000000ull : bits;
 }
 
-// the nearest Q48.16 value to the float whose bits are given, ties to even, exact (independent of moo_fromfloat)
+// the nearest Q48.16 value to the float whose bits are given, ties to even, exact (independent of hostFromFloat)
 int64_t refNearestQ(uint32_t bits)
 {
     bool neg = bits >> 31;
@@ -182,8 +186,8 @@ TEST_CASE("BoundaryToFloatIsNearestTiesToEven")
     }
 }
 
-// DESIGN.md "Boundary": for seeded raw values, moo_fromfloat(moo_tofloat(n)) is the nearest Q48.16 to the
-// float and moo_tofloat(moo_fromfloat-result) is idempotent; the independent oracle agrees on every sample.
+// DESIGN.md "Boundary": for seeded raw values, hostFromFloat(hostToFloat(n)) is the nearest Q48.16 to the
+// float and hostToFloat(hostFromFloat-result) is idempotent; the independent oracle agrees on every sample.
 TEST_CASE("BoundaryToFloatSeeded")
 {
     for (uint64_t i = 0; i < (uint64_t(1) << 20); ++i)
@@ -193,18 +197,18 @@ TEST_CASE("BoundaryToFloatSeeded")
         uint64_t m = n < 0 ? uint64_t(0) - uint64_t(n) : uint64_t(n);
         CHECK(bits == refFloatBits(m, n < 0));
 
-        float f = moo_tofloat(n);
+        float f = hostToFloat(n);
         int64_t q = 0;
-        int status = moo_fromfloat(f, &q);
+        int status = hostFromFloat(f, &q);
         CHECK(status == MOO_NUMBER_OK);
         CHECK(q == refNearestQ(bits));
-        CHECK(moo_tofloat(q) == f);
+        CHECK(hostToFloat(q) == f);
     }
 }
 
 // Layer 4: the temporary double bridge is deleted (docs/DESIGN.md "Layer 3 as built", "TEMPORARY bridges";
 // docs/DETERMINISM.md item 7). The two helpers moo_numbridgefromdouble / moo_numbridgetodouble no longer
-// exist; the remaining conversions are the permanent boundary rule (moo_number.h moo_numfromdouble,
+// exist; the remaining conversions are the permanent boundary rule (moo_number.h moo_numfromdoublebits,
 // moo_numtodoublebits) and these cases pin the values MOO.Test can reach without the bridge.
 
 namespace
@@ -218,37 +222,37 @@ constexpr int64_t kMin = -INT64_MAX;
 
 TEST_CASE("BoundaryOutValues")
 {
-    // moo_numtodouble is the exact value raw / 2^16; 2^-16 is a power of two, so these are exact
-    CHECK(moo_numtodouble(0) == 0.0);
-    CHECK(moo_numtodouble(1) == 1.0 / 65536.0);
-    CHECK(moo_numtodouble(-1) == -1.0 / 65536.0);
-    CHECK(moo_numtodouble(kOne) == 1.0);
-    CHECK(moo_numtodouble(-98304) == -1.5);
-    CHECK(moo_numtodouble(kMax) == double(kMax) / 65536.0);
-    CHECK(moo_numtodouble(kMin) == double(kMin) / 65536.0);
+    // hostToDouble is the exact value raw / 2^16; 2^-16 is a power of two, so these are exact
+    CHECK(hostToDouble(0) == 0.0);
+    CHECK(hostToDouble(1) == 1.0 / 65536.0);
+    CHECK(hostToDouble(-1) == -1.0 / 65536.0);
+    CHECK(hostToDouble(kOne) == 1.0);
+    CHECK(hostToDouble(-98304) == -1.5);
+    CHECK(hostToDouble(kMax) == double(kMax) / 65536.0);
+    CHECK(hostToDouble(kMin) == double(kMin) / 65536.0);
 }
 
 TEST_CASE("BoundaryInValues")
 {
     // the boundary rule into the VM: nearest Q48.16, ties to even
-    CHECK(moo_numfromdoublevalue(0.0) == 0);
-    CHECK(moo_numfromdoublevalue(1.0) == kOne);
-    CHECK(moo_numfromdoublevalue(-1.5) == -98304);
-    CHECK(moo_numfromdoublevalue(0.1) == 6554); // 0.1 * 65536 = 6553.6, nearest is 6554
-    CHECK(moo_numfromdoublevalue(-0.1) == -6554);
-    CHECK(moo_numfromdoublevalue(1.5 / 65536.0) == 2);  // a tie, even
-    CHECK(moo_numfromdoublevalue(2.5 / 65536.0) == 2);  // a tie, even
-    CHECK(moo_numfromdoublevalue(3.5 / 65536.0) == 4);  // a tie, even
-    CHECK(moo_numfromdoublevalue(140737488355328.0) == kMax);  // 2^47 is out of range
-    CHECK(moo_numfromdoublevalue(-140737488355328.0) == kMin); // -2^47 is out of range
+    CHECK(hostFromDoubleValue(0.0) == 0);
+    CHECK(hostFromDoubleValue(1.0) == kOne);
+    CHECK(hostFromDoubleValue(-1.5) == -98304);
+    CHECK(hostFromDoubleValue(0.1) == 6554); // 0.1 * 65536 = 6553.6, nearest is 6554
+    CHECK(hostFromDoubleValue(-0.1) == -6554);
+    CHECK(hostFromDoubleValue(1.5 / 65536.0) == 2);  // a tie, even
+    CHECK(hostFromDoubleValue(2.5 / 65536.0) == 2);  // a tie, even
+    CHECK(hostFromDoubleValue(3.5 / 65536.0) == 4);  // a tie, even
+    CHECK(hostFromDoubleValue(140737488355328.0) == kMax);  // 2^47 is out of range
+    CHECK(hostFromDoubleValue(-140737488355328.0) == kMin); // -2^47 is out of range
 }
 
 TEST_CASE("BoundaryNonFinite")
 {
     // NaN gives 0, an infinity saturates (the boundary contract in moo.h)
-    CHECK(moo_numfromdoublevalue(std::numeric_limits<double>::quiet_NaN()) == 0);
-    CHECK(moo_numfromdoublevalue(std::numeric_limits<double>::infinity()) == kMax);
-    CHECK(moo_numfromdoublevalue(-std::numeric_limits<double>::infinity()) == kMin);
+    CHECK(hostFromDoubleValue(std::numeric_limits<double>::quiet_NaN()) == 0);
+    CHECK(hostFromDoubleValue(std::numeric_limits<double>::infinity()) == kMax);
+    CHECK(hostFromDoubleValue(-std::numeric_limits<double>::infinity()) == kMin);
 }
 
 TEST_CASE("BoundaryHeapDumpUsesExactFormatter")
@@ -284,6 +288,206 @@ TEST_CASE("BoundaryHeapDumpUsesExactFormatter")
     CHECK(names.negative);
     CHECK(names.fractional);
     lua_close(L);
+}
+
+// The boundary in, as bits (moo.h moo_fromdoublebits / moo_fromfloatbits, moo_number.h moo_numfromieeebits): the host hands
+// over an IEEE-754 bit pattern and moo decodes it in integer arithmetic. moo has no floating point type or instruction
+// (docs/DESIGN.md "Boundary"), so these cases give the bits, the status and the raw value, exactly.
+namespace
+{
+struct BitsCase
+{
+    uint64_t bits;
+    int status;
+    int64_t raw;
+};
+} // namespace
+
+TEST_CASE("BoundaryBitsDoubleExact")
+{
+    const BitsCase cases[] = {
+        {0x0000000000000000ull, MOO_NUMBER_OK, 0},                         // +0
+        {0x8000000000000000ull, MOO_NUMBER_OK, 0},                         // -0 is 0
+        {0x3FF0000000000000ull, MOO_NUMBER_OK, 65536},                     // 1
+        {0xBFF8000000000000ull, MOO_NUMBER_OK, -98304},                    // -1.5
+        {0x3FB999999999999Aull, MOO_NUMBER_OK, 6554},                      // 0.1: 6553.6 units, nearest 6554
+        {0x3EF0000000000000ull, MOO_NUMBER_OK, 1},                         // 2^-16, one unit
+        {0x3EE0000000000000ull, MOO_NUMBER_OK, 0},                         // 2^-17, half a unit: a tie, to even 0
+        {0x3EE0000000000001ull, MOO_NUMBER_OK, 1},                         // just above half a unit
+        {0x3EDFFFFFFFFFFFFFull, MOO_NUMBER_OK, 0},                         // just below half a unit
+        {0x3EF8000000000000ull, MOO_NUMBER_OK, 2},                         // 1.5 units: a tie, to even 2
+        {0x3F04000000000000ull, MOO_NUMBER_OK, 2},                         // 2.5 units: a tie, to even 2
+        {0xBEF8000000000000ull, MOO_NUMBER_OK, -2},                        // -1.5 units: ties to even, symmetric
+        {0x0000000000000001ull, MOO_NUMBER_OK, 0},                         // the smallest subnormal
+        {0x000FFFFFFFFFFFFFull, MOO_NUMBER_OK, 0},                         // the largest subnormal
+        {0x42DFFFFFFFFFFFFFull, MOO_NUMBER_OK, 9223372036854774784LL},     // 2^47 - 2^-6, the largest double in range
+        {0xC2DFFFFFFFFFFFFFull, MOO_NUMBER_OK, -9223372036854774784LL},    // its negation
+        {0x42E0000000000000ull, MOO_NUMBER_OUT_OF_RANGE, 0},               // 2^47: raw 2^63 is out of range
+        {0xC2E0000000000000ull, MOO_NUMBER_OUT_OF_RANGE, 0},               // -2^47: raw -2^63 is outside [-INT64_MAX, INT64_MAX]
+        {0x7FEFFFFFFFFFFFFFull, MOO_NUMBER_OUT_OF_RANGE, 0},               // the largest double
+        {0x7FF0000000000000ull, MOO_NUMBER_INFINITE, 0},                   // +inf
+        {0xFFF0000000000000ull, MOO_NUMBER_INFINITE, 0},                   // -inf
+        {0x7FF8000000000000ull, MOO_NUMBER_NAN, 0},                        // quiet NaN
+        {0xFFF8000000000000ull, MOO_NUMBER_NAN, 0},                        // negative quiet NaN
+        {0x7FF0000000000001ull, MOO_NUMBER_NAN, 0},                        // signalling NaN
+    };
+
+    for (const BitsCase& c : cases)
+    {
+        INFO(c.bits);
+        int64_t out = 0x5A5A5A5A;
+        int status = moo_fromdoublebits(c.bits, &out);
+        CHECK_EQ(status, c.status);
+        if (c.status == MOO_NUMBER_OK)
+            CHECK_EQ(out, c.raw);
+        else
+            CHECK_EQ(out, 0x5A5A5A5A); // *out is written only on OK
+    }
+}
+
+TEST_CASE("BoundaryBitsFloatExact")
+{
+    const BitsCase cases[] = {
+        {0x00000000u, MOO_NUMBER_OK, 0},                       // +0
+        {0x80000000u, MOO_NUMBER_OK, 0},                       // -0 is 0
+        {0x3F800000u, MOO_NUMBER_OK, 65536},                   // 1
+        {0xBFC00000u, MOO_NUMBER_OK, -98304},                  // -1.5
+        {0x3DCCCCCDu, MOO_NUMBER_OK, 6554},                    // 0.1f is 0.100000001490116..., 6553.6001 units
+        {0x37800000u, MOO_NUMBER_OK, 1},                       // 2^-16
+        {0x37000000u, MOO_NUMBER_OK, 0},                       // 2^-17: a tie, to even 0
+        {0x37000001u, MOO_NUMBER_OK, 1},                       // just above half a unit
+        {0x36FFFFFFu, MOO_NUMBER_OK, 0},                       // just below half a unit
+        {0x37C00000u, MOO_NUMBER_OK, 2},                       // 1.5 units: a tie, to even 2
+        {0x38200000u, MOO_NUMBER_OK, 2},                       // 2.5 units: a tie, to even 2
+        {0x00000001u, MOO_NUMBER_OK, 0},                       // the smallest subnormal
+        {0x56FFFFFFu, MOO_NUMBER_OK, 9223371487098961920LL},   // 2^47 - 2^23, the largest float in range
+        {0xD6FFFFFFu, MOO_NUMBER_OK, -9223371487098961920LL},  // its negation
+        {0x57000000u, MOO_NUMBER_OUT_OF_RANGE, 0},             // 2^47
+        {0x7F7FFFFFu, MOO_NUMBER_OUT_OF_RANGE, 0},             // the largest float
+        {0x7F800000u, MOO_NUMBER_INFINITE, 0},                 // +inf
+        {0xFF800000u, MOO_NUMBER_INFINITE, 0},                 // -inf
+        {0x7FC00000u, MOO_NUMBER_NAN, 0},                      // quiet NaN
+        {0x7F800001u, MOO_NUMBER_NAN, 0},                      // signalling NaN
+    };
+
+    for (const BitsCase& c : cases)
+    {
+        INFO(c.bits);
+        int64_t out = 0x5A5A5A5A;
+        int status = moo_fromfloatbits(uint32_t(c.bits), &out);
+        CHECK_EQ(status, c.status);
+        if (c.status == MOO_NUMBER_OK)
+            CHECK_EQ(out, c.raw);
+        else
+            CHECK_EQ(out, 0x5A5A5A5A);
+    }
+}
+
+// A binary32 decodes exactly as its widening to binary64 does (moo.h). The oracle widens with the host's own float to
+// double conversion, which is exact, so it is independent of the integer decoder under test: every exponent, its edge
+// mantissas, and seeded patterns.
+TEST_CASE("BoundaryBitsFloatEqualsWidenedDouble")
+{
+    auto check = [](uint32_t bits)
+    {
+        float f;
+        memcpy(&f, &bits, sizeof(f));
+        double d = double(f);
+        int64_t viaFloat = 0, viaDouble = 0;
+        int sf = moo_fromfloatbits(bits, &viaFloat);
+        int sd = moo_fromdoublebits(hostDoubleBits(d), &viaDouble);
+        if (sf != sd || (sf == MOO_NUMBER_OK && viaFloat != viaDouble))
+        {
+            INFO(bits);
+            CHECK_EQ(sf, sd);
+            CHECK_EQ(viaFloat, viaDouble);
+            return false;
+        }
+        return true;
+    };
+
+    int failures = 0;
+    const uint32_t mantissas[] = {0, 1, 2, 0x3FFFFF, 0x400000, 0x400001, 0x7FFFFE, 0x7FFFFF, 0x2AAAAA, 0x555555};
+    for (uint32_t sign = 0; sign < 2; ++sign)
+        for (uint32_t exponent = 0; exponent < 256; ++exponent)
+            for (uint32_t m : mantissas)
+                failures += !check(sign << 31 | exponent << 23 | m);
+
+    uint64_t state = 0x9E3779B97F4A7C15ull;
+    for (int i = 0; i < (1 << 20) && failures < 10; ++i)
+    {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        failures += !check(uint32_t(state >> 32));
+    }
+    CHECK_EQ(failures, 0);
+}
+
+// Out and back in: a raw value whose magnitude fits the format's significand is exact both ways.
+TEST_CASE("BoundaryBitsRoundTrip")
+{
+    uint64_t state = 0x2545F4914F6CDD1Dull;
+    for (int i = 0; i < (1 << 16); ++i)
+    {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        int64_t raw53 = int64_t(state >> 11) - (int64_t(1) << 52); // |raw| < 2^53: exact in binary64
+        int64_t raw24 = int64_t(state >> 40) - (int64_t(1) << 23); // |raw| < 2^24: exact in binary32
+
+        int64_t back = 0;
+        REQUIRE_EQ(moo_fromdoublebits(moo_todoublebits(raw53), &back), MOO_NUMBER_OK);
+        REQUIRE_EQ(back, raw53);
+        REQUIRE_EQ(moo_fromfloatbits(moo_tofloatbits(raw24), &back), MOO_NUMBER_OK);
+        REQUIRE_EQ(back, raw24);
+    }
+
+    // the ends of the domain go out to the nearest double and come back saturated into range or exact
+    int64_t back = 0;
+    CHECK_EQ(moo_fromdoublebits(moo_todoublebits(MOO_NUMBER_MAX), &back), MOO_NUMBER_OUT_OF_RANGE); // rounds up to 2^47
+    CHECK_EQ(moo_fromdoublebits(moo_todoublebits(MOO_NUMBER_MIN), &back), MOO_NUMBER_OUT_OF_RANGE);
+}
+
+// The same bits on every platform: the status and raw value of a fixed, seeded stream of patterns hash to one constant.
+// CI runs this on Linux (gcc, clang), macOS (arm64), Windows (MSVC, clang-cl) and wasm32.
+TEST_CASE("BoundaryBitsDeterminismHash")
+{
+    uint64_t hash = 0xCBF29CE484222325ull;
+    auto mix = [&hash](uint64_t v)
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            hash ^= (v >> (8 * i)) & 0xFF;
+            hash *= 0x100000001B3ull;
+        }
+    };
+
+    uint64_t state = 0xD1B54A32D192ED03ull;
+    for (int i = 0; i < (1 << 16); ++i)
+    {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        // bias the exponent into the interesting band, [2^-20, 2^50], half the time
+        uint64_t bits = state;
+        if (state & 1)
+            bits = (bits & 0x800FFFFFFFFFFFFFull) | (uint64_t(1003 + (state >> 20) % 71) << 52);
+        int64_t out = 0;
+        int status = moo_fromdoublebits(bits, &out);
+        mix(uint64_t(status));
+        mix(status == MOO_NUMBER_OK ? uint64_t(out) : 0);
+
+        uint32_t fbits = uint32_t(state >> 32);
+        if (state & 2)
+            fbits = (fbits & 0x807FFFFFu) | (uint32_t(107 + (state >> 40) % 71) << 23);
+        status = moo_fromfloatbits(fbits, &out);
+        mix(uint64_t(status));
+        mix(status == MOO_NUMBER_OK ? uint64_t(out) : 0);
+
+        int64_t raw = int64_t(state);
+        if (raw == INT64_MIN)
+            raw = MOO_NUMBER_MIN;
+        mix(moo_todoublebits(raw));
+        mix(moo_tofloatbits(raw));
+    }
+
+    MESSAGE("BoundaryBitsDeterminismHash: " << hash);
+    CHECK_EQ(hash, kBoundaryBitsHash);
 }
 
 TEST_SUITE_END();

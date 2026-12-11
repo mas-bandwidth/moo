@@ -657,14 +657,13 @@ TEST_CASE("Vec3ObjectLayout")
     CHECK(sizeof(fixed_t) == 8);
 }
 
-// Note, decision 1: LUA_TVEC3 is right after LUA_TOBJECT (and after the LUA_VECTOR_DOUBLE == 1 arm moo does not
-// build), so in moo's build it is 14. It is a TValue tag and collectable (at or above LUA_TSTRING), and its name is
+// Note, decision 1: LUA_TVEC3 is right after LUA_TOBJECT (Luau's LUA_VECTOR_DOUBLE == 1 arm is gone: luaconf.h refuses
+// it), so in moo's build it is 14. It is a TValue tag and collectable (at or above LUA_TSTRING), and its name is
 // "vec3". moo: quat follows it at 15 and transform at 16, so LUA_TDEADKEY is 17 and LUA_T_COUNT 17
 // (layer 3b, docs/history/layer3b/moo-v2-l3b-quat-object.md, docs/history/layer3b/moo-v2-l3b-transform.md). An upstream merge that adds a type there makes this case fail, so the
 // note is read again.
 TEST_CASE("Vec3TagSlotIsAfterObject")
 {
-    CHECK(LUA_VECTOR_DOUBLE == 0);
     CHECK(int(LUA_TOBJECT) == 13);
     CHECK(int(LUA_TVEC3) == 14);
     CHECK(int(LUA_TVEC3) == int(LUA_TOBJECT) + 1);

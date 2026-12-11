@@ -370,4 +370,61 @@ TEST_CASE("CompilerUnrolledLoopEqualsTheVM")
     CHECK_EQ(raws[0], raws[1]);
 }
 
+// A host gives a number constant to the compiler as its raw Q48.16 value (Compiler.h setCompileConstantNumberRaw; there is
+// no double form). The value reaches the VM bit for bit, and INT64_MIN, outside the number's domain, saturates to its end.
+namespace
+{
+int64_t gRawConstant = 0;
+
+void rawConstantCb(const char* library, const char* member, Luau::CompileConstant* constant)
+{
+    if (strcmp(library, "test") == 0 && strcmp(member, "n") == 0)
+        Luau::setCompileConstantNumberRaw(constant, gRawConstant);
+}
+
+int64_t runRawConstant(int64_t raw, bool* folded)
+{
+    gRawConstant = raw;
+
+    Luau::CompileOptions options;
+    options.optimizationLevel = 2;
+    static const char* kLibraries[] = {"test", nullptr};
+    options.librariesWithKnownMembers = kLibraries;
+    options.libraryMemberConstantCb = rawConstantCb;
+
+    Luau::BytecodeBuilder dump;
+    dump.setDumpFlags(Luau::BytecodeBuilder::Dump_Code);
+    Luau::compileOrThrow(dump, "return test.n", options);
+    *folded = dump.dumpFunction(0).find("GETIMPORT") == std::string::npos;
+
+    std::string bytecode = Luau::compile("return test.n", options);
+    lua_State* L = luaL_newstate();
+    REQUIRE(luau_load(L, "=raw", bytecode.data(), bytecode.size(), 0) == 0);
+    REQUIRE(lua_pcall(L, 0, 1, 0) == 0);
+    int64_t out = lua_tonumber(L, -1);
+    lua_close(L);
+    return out;
+}
+} // namespace
+
+TEST_CASE("CompilerConstantNumberRawIsExactAndSaturates")
+{
+    const int64_t cases[][2] = {
+        {0, 0},
+        {1, 1},
+        {-98304, -98304},
+        {537395, 537395},
+        {MOO_NUMBER_MAX, MOO_NUMBER_MAX},
+        {MOO_NUMBER_MIN, MOO_NUMBER_MIN},
+        {INT64_MIN, MOO_NUMBER_MIN}, // outside the domain: saturates
+    };
+    for (const auto& c : cases)
+    {
+        INFO(c[0]);
+        bool folded = false;
+        CHECK_EQ(runRawConstant(c[0], &folded), c[1]);
+        CHECK(folded); // the constant is folded into the bytecode, never looked up at run time
+    }
+}
+
 TEST_SUITE_END();

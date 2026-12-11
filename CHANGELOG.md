@@ -1,5 +1,23 @@
 # moo changelog
 
+## Unreleased
+
+Zero floating point (docs/DESIGN.md, "Zero floating point"). Breaking C API changes:
+
+- the boundary takes IEEE-754 bit patterns: `moo_fromdoublebits`, `moo_fromfloatbits`, `moo_todoublebits` and
+  `moo_tofloatbits` replace `moo_fromdouble`, `moo_fromfloat`, `moo_todouble` and `moo_tofloat`;
+- `lua_clock` is removed, with `VM/src/lperf.cpp` and Luau's GC metrics;
+- the float vector is removed: `lua_userdatadirectfield_setvector`, `luau_set_compile_constant_vector(d)` and
+  `setCompileConstantVector(d)`; `LUAU_VECTOR_DOUBLE` is a configure error;
+- `luau_set_compile_constant_number(double)` and `setCompileConstantNumber(double)` become
+  `luau_set_compile_constant_numberraw(int64_t)` and `setCompileConstantNumberRaw(int64_t)`;
+- `AstExprConstantNumber` holds only `rawValue`; `BytecodeBuilder::addConstantNumber(double)` and
+  `mooNumberFromDouble` are removed;
+- `Luau::TimeTrace::getClock()` (double seconds) is `getClockNanoseconds()`; the analyzer's double clock is in
+  `Analysis/include/Luau/AnalysisClock.h`.
+
+The compiler's output is unchanged. `fixed`'s `FIX_SQRT_SEED` remains until fixed's integer seed is vendored.
+
 ## v1.4.0 — 2026-11-27
 
 Cut from 9b6b3084f655fd546e13cfca4ffad5f74c2e66b9. 12 pull requests since v1.3.0.

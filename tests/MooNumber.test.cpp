@@ -1,9 +1,10 @@
 // This file is part of moo, a fork of the Luau programming language; moo's changes are licensed under MIT License; see LICENSE-moo.txt for details
 //
-// Tests of moo's number operations (Common/include/moo_number.h) and the boundary (moo_fromdouble,
-// moo_todouble), against independent references: two-word integer arithmetic (MooWide.h), and for the boundary the
+// Tests of moo's number operations (Common/include/moo_number.h) and the boundary (hostFromDouble,
+// hostToDouble), against independent references: two-word integer arithmetic (MooWide.h), and for the boundary the
 // FPU itself (scaling by 2^16 is exact, and nearbyint rounds ties to even in the default mode).
 #include "moo.h"
+#include "MooHostFloat.h"
 #include "moo_number.h"
 #include "moo_parse.h"
 #include "moo_format.h"
@@ -220,7 +221,7 @@ TEST_CASE("BoundaryRoundTrip")
     for (int64_t n = -(1 << 20); n <= (1 << 20); ++n)
     {
         int64_t back = 0;
-        REQUIRE(moo_fromdouble(moo_todouble(n), &back) == MOO_NUMBER_OK);
+        REQUIRE(hostFromDouble(hostToDouble(n), &back) == MOO_NUMBER_OK);
         REQUIRE(back == n);
     }
     Lcg r;
@@ -228,9 +229,9 @@ TEST_CASE("BoundaryRoundTrip")
     {
         int64_t n = int64_t(r.next() >> 11) - (int64_t(1) << 52);
         int64_t back = 0;
-        CHECK(moo_fromdouble(moo_todouble(n), &back) == MOO_NUMBER_OK);
+        CHECK(hostFromDouble(hostToDouble(n), &back) == MOO_NUMBER_OK);
         CHECK(back == n);
-        CHECK(moo_todouble(n) == double(n) / 65536.0);
+        CHECK(hostToDouble(n) == double(n) / 65536.0);
     }
 }
 
@@ -246,40 +247,40 @@ TEST_CASE("BoundaryRoundsTiesToEven")
         if (!isfinite(x) || fabs(x) >= 137438953472.0)
             continue;
         int64_t got = 0;
-        REQUIRE(moo_fromdouble(x, &got) == MOO_NUMBER_OK);
+        REQUIRE(hostFromDouble(x, &got) == MOO_NUMBER_OK);
         CHECK(got == int64_t(nearbyint(x * 65536.0)));
     }
     // exact half units
     for (int64_t k = -1000; k <= 1000; ++k)
     {
         int64_t got = 0;
-        REQUIRE(moo_fromdouble((double(k) + 0.5) / 65536.0, &got) == MOO_NUMBER_OK);
+        REQUIRE(hostFromDouble((double(k) + 0.5) / 65536.0, &got) == MOO_NUMBER_OK);
         int64_t even = (k % 2 == 0) ? k : k + 1;
         CHECK(got == even);
     }
     int64_t v = 7;
-    CHECK(moo_fromdouble(-0.0, &v) == MOO_NUMBER_OK);
+    CHECK(hostFromDouble(-0.0, &v) == MOO_NUMBER_OK);
     CHECK(v == 0);
-    CHECK(moo_fromdouble(5e-324, &v) == MOO_NUMBER_OK); // the smallest subnormal
+    CHECK(hostFromDouble(5e-324, &v) == MOO_NUMBER_OK); // the smallest subnormal
     CHECK(v == 0);
-    CHECK(moo_fromdouble(0.1, &v) == MOO_NUMBER_OK);
+    CHECK(hostFromDouble(0.1, &v) == MOO_NUMBER_OK);
     CHECK(v == 6554); // 0.1 * 65536 = 6553.6
-    CHECK(moo_fromfloat(1.5f, &v) == MOO_NUMBER_OK);
+    CHECK(hostFromFloat(1.5f, &v) == MOO_NUMBER_OK);
     CHECK(v == 98304);
 }
 
 TEST_CASE("BoundaryRefusesByName")
 {
     int64_t v = 123;
-    CHECK(moo_fromdouble(NAN, &v) == MOO_NUMBER_NAN);
-    CHECK(moo_fromdouble(INFINITY, &v) == MOO_NUMBER_INFINITE);
-    CHECK(moo_fromdouble(-INFINITY, &v) == MOO_NUMBER_INFINITE);
-    CHECK(moo_fromdouble(140737488355328.0, &v) == MOO_NUMBER_OUT_OF_RANGE);  // 2^47
-    CHECK(moo_fromdouble(-140737488355328.0, &v) == MOO_NUMBER_OUT_OF_RANGE); // -2^47 is INT64_MIN raw, outside
-    CHECK(moo_fromdouble(1e300, &v) == MOO_NUMBER_OUT_OF_RANGE);
+    CHECK(hostFromDouble(NAN, &v) == MOO_NUMBER_NAN);
+    CHECK(hostFromDouble(INFINITY, &v) == MOO_NUMBER_INFINITE);
+    CHECK(hostFromDouble(-INFINITY, &v) == MOO_NUMBER_INFINITE);
+    CHECK(hostFromDouble(140737488355328.0, &v) == MOO_NUMBER_OUT_OF_RANGE);  // 2^47
+    CHECK(hostFromDouble(-140737488355328.0, &v) == MOO_NUMBER_OUT_OF_RANGE); // -2^47 is INT64_MIN raw, outside
+    CHECK(hostFromDouble(1e300, &v) == MOO_NUMBER_OUT_OF_RANGE);
     CHECK(v == 123); // untouched on refusal
     // the largest double below 2^47 is in range
-    CHECK(moo_fromdouble(nextafter(140737488355328.0, 0.0), &v) == MOO_NUMBER_OK);
+    CHECK(hostFromDouble(nextafter(140737488355328.0, 0.0), &v) == MOO_NUMBER_OK);
     CHECK(v == int64_t(nextafter(140737488355328.0, 0.0) * 65536.0));
 }
 

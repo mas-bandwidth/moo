@@ -1,5 +1,6 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "lua.h"
+#include "MooHostFloat.h"
 #include "lualib.h"
 #include "luacode.h"
 
@@ -67,7 +68,7 @@ static void luauLibraryConstantLookup(const char* library, const char* member, L
             return luau_set_compile_constant_boolean(constant, 1);
 
         if (strcmp(member, "some_number") == 0)
-            return luau_set_compile_constant_number(constant, 4.75);
+            return luau_set_compile_constant_numberraw(constant, hostFromDoubleValue(4.75));
 
         if (strcmp(member, "some_vector") == 0)
             return luau_set_compile_constant_vector(constant, 1.0f, 2.0f, 4.0f, 8.0f);

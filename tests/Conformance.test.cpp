@@ -1,5 +1,6 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "Luau/Common.h"
+#include "MooHostFloat.h"
 #include "Luau/Type.h"
 #include "lua.h"
 #include "lualib.h"
@@ -53,32 +54,34 @@ extern int optimizationLevel;
 // internal functions, declared in lgc.h - not exposed via lua.h
 void luaC_validate(lua_State* L);
 
-// moo: lua_pushvector and luaL_checkvector are removed (layer 3, docs/DESIGN.md "vec3, quat and transform");
-// these test-only helpers replace the handful of upstream vector cases without adding a public C API.
-#if LUA_VECTOR_SIZE == 4
-static void mooTestPushVector(lua_State* L, LUA_VECTOR_TYPE x, LUA_VECTOR_TYPE y, LUA_VECTOR_TYPE z, LUA_VECTOR_TYPE w)
+// moo: the float vector is gone from the VM (no TValue holds one; docs/DESIGN.md "Boundary"). The upstream userdata
+// scripts still build `vector.create(...)` values, so the test host stands one in as a tagged userdata of host floats with
+// the same X/Y/Z members. It is test code only: the VM sees an ordinary userdata.
+constexpr int kTagTestVector = 31;
+
+struct TestVector
 {
-    TValue value;
-    setvvalue(L, &value, x, y, z, w);
-    luaA_pushvalue(L, &value);
-}
-#define mooTestPushVector3(L, x, y, z) mooTestPushVector(L, x, y, z, LUA_VECTOR_TYPE(0.0))
-#else
-static void mooTestPushVector(lua_State* L, LUA_VECTOR_TYPE x, LUA_VECTOR_TYPE y, LUA_VECTOR_TYPE z)
+    float v[4];
+};
+
+static void mooTestPushVector(lua_State* L, float x, float y, float z, float w = 0.0f)
 {
-    TValue value;
-    setvvalue(L, &value, x, y, z, LUA_VECTOR_TYPE(0.0));
-    luaA_pushvalue(L, &value);
+    TestVector* data = (TestVector*)lua_newuserdatatagged(L, sizeof(TestVector), kTagTestVector);
+    data->v[0] = x;
+    data->v[1] = y;
+    data->v[2] = z;
+    data->v[3] = w;
+    luaL_getmetatable(L, "vector");
+    lua_setmetatable(L, -2);
 }
 #define mooTestPushVector3(L, x, y, z) mooTestPushVector(L, x, y, z)
-#endif
 
-static const LUA_VECTOR_TYPE* mooTestCheckVector(lua_State* L, int narg)
+static const float* mooTestCheckVector(lua_State* L, int narg)
 {
-    const TValue* value = luaA_toobject(L, narg);
-    if (!value || !ttisvector(value))
+    TestVector* data = (TestVector*)lua_touserdatatagged(L, narg, kTagTestVector);
+    if (!data)
         luaL_typeerror(L, narg, "vector");
-    return vvalue(value);
+    return data->v;
 }
 
 LUAU_FASTFLAG(DebugLuauAbortingChecks)
@@ -145,7 +148,7 @@ static lua_CompileOptions defaultOptions()
     copts.optimizationLevel = optimizationLevel;
     copts.debugLevel = 1;
     copts.typeInfoLevel = 1;
-    copts.vectorPrecision = LUA_VECTOR_DOUBLE;
+    copts.vectorPrecision = 0; // moo: no double vector
 
     return copts;
 }
@@ -218,8 +221,8 @@ static int lua_loadstring(lua_State* L)
 
 static int lua_vector_dot(lua_State* L)
 {
-    const LUA_VECTOR_TYPE* a = mooTestCheckVector(L, 1);
-    const LUA_VECTOR_TYPE* b = mooTestCheckVector(L, 2);
+    const float* a = mooTestCheckVector(L, 1);
+    const float* b = mooTestCheckVector(L, 2);
 
     lua_pushnumber(L, mooHostNumber(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
     return 1;
@@ -227,8 +230,8 @@ static int lua_vector_dot(lua_State* L)
 
 static int lua_vector_cross(lua_State* L)
 {
-    const LUA_VECTOR_TYPE* a = mooTestCheckVector(L, 1);
-    const LUA_VECTOR_TYPE* b = mooTestCheckVector(L, 2);
+    const float* a = mooTestCheckVector(L, 1);
+    const float* b = mooTestCheckVector(L, 2);
 
 #if LUA_VECTOR_SIZE == 4
     mooTestPushVector(L, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 0.0f);
@@ -241,7 +244,7 @@ static int lua_vector_cross(lua_State* L)
 
 static int lua_vector_index(lua_State* L)
 {
-    const LUA_VECTOR_TYPE* v = mooTestCheckVector(L, 1);
+    const float* v = mooTestCheckVector(L, 1);
     const char* name = luaL_checkstring(L, 2);
 
     if (strcmp(name, "Magnitude") == 0)
@@ -619,15 +622,15 @@ static void* limitedRealloc(void* ud, void* ptr, size_t osize, size_t nsize)
 static int lua_vector_create_testonly(lua_State* L)
 {
     int count = lua_gettop(L);
-    double x = moo_todouble(luaL_checknumber(L, 1));
-    double y = moo_todouble(luaL_checknumber(L, 2));
-    double z = count >= 3 ? moo_todouble(luaL_checknumber(L, 3)) : 0.0;
+    double x = hostToDouble(luaL_checknumber(L, 1));
+    double y = hostToDouble(luaL_checknumber(L, 2));
+    double z = count >= 3 ? hostToDouble(luaL_checknumber(L, 3)) : 0.0;
 
 #if LUA_VECTOR_SIZE == 4
-    double w = count >= 4 ? moo_todouble(luaL_checknumber(L, 4)) : 0.0;
-    mooTestPushVector(L, LUA_VECTOR_TYPE(x), LUA_VECTOR_TYPE(y), LUA_VECTOR_TYPE(z), LUA_VECTOR_TYPE(w));
+    double w = count >= 4 ? hostToDouble(luaL_checknumber(L, 4)) : 0.0;
+    mooTestPushVector(L, float(x), float(y), float(z), float(w));
 #else
-    mooTestPushVector(L, LUA_VECTOR_TYPE(x), LUA_VECTOR_TYPE(y), LUA_VECTOR_TYPE(z));
+    mooTestPushVector(L, float(x), float(y), float(z));
 #endif
 
     return 1;
@@ -635,11 +638,6 @@ static int lua_vector_create_testonly(lua_State* L)
 
 void setupVectorHelpers(lua_State* L)
 {
-#if LUA_VECTOR_SIZE == 4
-    mooTestPushVector(L, 0.0f, 0.0f, 0.0f, 0.0f);
-#else
-    mooTestPushVector(L, 0.0f, 0.0f, 0.0f);
-#endif
     luaL_newmetatable(L, "vector");
 
     lua_pushstring(L, "__index");
@@ -650,8 +648,11 @@ void setupVectorHelpers(lua_State* L)
     lua_pushcfunction(L, lua_vector_namecall, nullptr);
     lua_settable(L, -3);
 
+    lua_pushstring(L, "__type");
+    lua_pushstring(L, "vector");
+    lua_settable(L, -3);
+
     lua_setreadonly(L, -1, true);
-    lua_setmetatable(L, -2);
     lua_pop(L, 1);
 
     // moo: a script can no longer reach the vector library (layer 3), so this setup provides the
@@ -679,8 +680,8 @@ Vec2* lua_vec2_get(lua_State* L, int idx)
 
 static int lua_vec2(lua_State* L)
 {
-    double x = moo_todouble(luaL_checknumber(L, 1));
-    double y = moo_todouble(luaL_checknumber(L, 2));
+    double x = hostToDouble(luaL_checknumber(L, 1));
+    double y = hostToDouble(luaL_checknumber(L, 2));
 
     Vec2* data = lua_vec2_push(L);
 
@@ -775,7 +776,7 @@ static int lua_vec2_newindex(lua_State* L)
 {
     Vec2* v = lua_vec2_get(L, 1);
     const char* name = luaL_checkstring(L, 2);
-    double value = moo_todouble(luaL_checknumber(L, 3));
+    double value = hostToDouble(luaL_checknumber(L, 3));
 
     if (strcmp(name, "X") == 0)
         v->x = float(value);
@@ -832,8 +833,8 @@ Vertex* lua_vertex_get(lua_State* L, int idx)
 
 static int lua_vertex(lua_State* L)
 {
-    const LUA_VECTOR_TYPE* pos = mooTestCheckVector(L, 1);
-    const LUA_VECTOR_TYPE* normal = mooTestCheckVector(L, 2);
+    const float* pos = mooTestCheckVector(L, 1);
+    const float* normal = mooTestCheckVector(L, 2);
     Vec2* uv = lua_vec2_get(L, 3);
 
     Vertex* data = lua_vertex_push(L);
@@ -898,14 +899,14 @@ static int lua_vertex_newindex(lua_State* L)
 
     if (strcmp(name, "pos") == 0)
     {
-        const LUA_VECTOR_TYPE* pos = mooTestCheckVector(L, 3);
+        const float* pos = mooTestCheckVector(L, 3);
         v->pos[0] = float(pos[0]);
         v->pos[1] = float(pos[1]);
         v->pos[2] = float(pos[2]);
     }
     else if (strcmp(name, "normal") == 0)
     {
-        const LUA_VECTOR_TYPE* normal = mooTestCheckVector(L, 3);
+        const float* normal = mooTestCheckVector(L, 3);
         v->normal[0] = float(normal[0]);
         v->normal[1] = float(normal[1]);
         v->normal[2] = float(normal[2]);
@@ -1188,10 +1189,10 @@ static void vec2DirectNewindex(lua_State* L, void* data, int atom, uint16_t* cac
     switch (DirectSlot(*cachedslot))
     {
     case DirectSlot::X:
-        self->x = float(moo_todouble(luaL_checknumber(L, 3)));
+        self->x = float(hostToDouble(luaL_checknumber(L, 3)));
         break;
     case DirectSlot::Y:
-        self->y = float(moo_todouble(luaL_checknumber(L, 3)));
+        self->y = float(hostToDouble(luaL_checknumber(L, 3)));
         break;
     default:
         luaL_error(L, "%s is not a writable member of vec2", luaL_checkstring(L, 2));
@@ -1261,7 +1262,7 @@ static void vertexDirectNewindex(lua_State* L, void* data, int atom, uint16_t* c
     {
     case DirectSlot::Pos:
     {
-        const LUA_VECTOR_TYPE* pos = mooTestCheckVector(L, 3);
+        const float* pos = mooTestCheckVector(L, 3);
         self->pos[0] = float(pos[0]);
         self->pos[1] = float(pos[1]);
         self->pos[2] = float(pos[2]);
@@ -1269,7 +1270,7 @@ static void vertexDirectNewindex(lua_State* L, void* data, int atom, uint16_t* c
     }
     case DirectSlot::Normal:
     {
-        const LUA_VECTOR_TYPE* normal = mooTestCheckVector(L, 3);
+        const float* normal = mooTestCheckVector(L, 3);
         self->normal[0] = float(normal[0]);
         self->normal[1] = float(normal[1]);
         self->normal[2] = float(normal[2]);
@@ -1888,7 +1889,7 @@ int passthroughCall(lua_State* L)
 int passthroughCallContinuation(lua_State* L, int status)
 {
     LUAU_ASSERT(lua_gettop(L) == 4); // 3 original arguments and the return value
-    LUAU_ASSERT(moo_todouble(lua_tonumber(L, -1)) == 0.5);
+    LUAU_ASSERT(hostToDouble(lua_tonumber(L, -1)) == 0.5);
     return 1;
 }
 
@@ -1910,7 +1911,7 @@ int passthroughCallMoreResultsContinuation(lua_State* L, int status)
         lua_pop(L, 1);
     }
 
-    LUAU_ASSERT(moo_todouble(lua_tonumber(L, -1)) == 0.5);
+    LUAU_ASSERT(hostToDouble(lua_tonumber(L, -1)) == 0.5);
     return 1;
 }
 
@@ -1922,7 +1923,7 @@ int passthroughCallArgReuse(lua_State* L)
 int passthroughCallArgReuseContinuation(lua_State* L, int status)
 {
     LUAU_ASSERT(lua_gettop(L) == 1); // Original arguments were consumed, only return remains
-    LUAU_ASSERT(moo_todouble(lua_tonumber(L, -1)) == 0.5);
+    LUAU_ASSERT(hostToDouble(lua_tonumber(L, -1)) == 0.5);
     return 1;
 }
 
@@ -2648,23 +2649,23 @@ TEST_CASE("ApiTables")
     // lua_gettable
     lua_pushstring(L, "key");
     CHECK(lua_gettable(L, -2) == LUA_TNUMBER);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 123.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 123.0);
     lua_pop(L, 1);
 
     // lua_getfield
     CHECK(lua_getfield(L, -1, "key") == LUA_TNUMBER);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 123.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 123.0);
     lua_pop(L, 1);
 
     // lua_rawgetfield
     CHECK(lua_rawgetfield(L, -1, "key2") == LUA_TNUMBER);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 456.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 456.0);
     lua_pop(L, 1);
 
     // lua_rawget
     lua_pushstring(L, "key");
     CHECK(lua_rawget(L, -2) == LUA_TNUMBER);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 123.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 123.0);
     lua_pop(L, 1);
 
     // lua_rawgeti
@@ -2693,7 +2694,7 @@ TEST_CASE("ApiTables")
     lua_clonetable(L, -1);
 
     CHECK(lua_getfield(L, -1, "key") == LUA_TNUMBER);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 123.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 123.0);
     lua_pop(L, 1);
 
     // modify clone
@@ -2705,7 +2706,7 @@ TEST_CASE("ApiTables")
 
     // check original
     CHECK(lua_getfield(L, -1, "key") == LUA_TNUMBER);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 123.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 123.0);
     lua_pop(L, 1);
 
     // lua_cleartable
@@ -2734,8 +2735,8 @@ TEST_CASE("ApiIter")
     lua_pushnil(L);
     while (lua_next(L, -2))
     {
-        sum1 += moo_todouble(lua_tonumber(L, -2)); // key
-        sum1 += moo_todouble(lua_tonumber(L, -1)); // value
+        sum1 += hostToDouble(lua_tonumber(L, -2)); // key
+        sum1 += hostToDouble(lua_tonumber(L, -1)); // value
         lua_pop(L, 1);               // pop value, key is used by lua_next
     }
     CHECK(sum1 == 580);
@@ -2744,8 +2745,8 @@ TEST_CASE("ApiIter")
     double sum2 = 0;
     for (int index = 0; index = lua_rawiter(L, -1, index), index >= 0;)
     {
-        sum2 += moo_todouble(lua_tonumber(L, -2)); // key
-        sum2 += moo_todouble(lua_tonumber(L, -1)); // value
+        sum2 += hostToDouble(lua_tonumber(L, -2)); // key
+        sum2 += hostToDouble(lua_tonumber(L, -1)); // value
         lua_pop(L, 2);               // pop both key and value
     }
     CHECK(sum2 == 580);
@@ -2760,8 +2761,8 @@ TEST_CASE("ApiIter")
     double sum3 = 0;
     for (int index = 0; index = lua_rawiter(L, -1, index), index >= 0;)
     {
-        sum3 += moo_todouble(lua_tonumber(L, -2)); // key
-        sum3 += moo_todouble(lua_tonumber(L, -1)); // value
+        sum3 += hostToDouble(lua_tonumber(L, -2)); // key
+        sum3 += hostToDouble(lua_tonumber(L, -1)); // value
         lua_pop(L, 2);               // pop both key and value
     }
     CHECK(sum3 == 580);
@@ -2799,7 +2800,7 @@ TEST_CASE("ApiCalls")
         lua_pushnumber(L, mooHostNumber(2));
         lua_call(L, 2, 1);
         CHECK(lua_isnumber(L, -1));
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 42);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 42);
         lua_pop(L, 1);
     }
 
@@ -2820,7 +2821,7 @@ TEST_CASE("ApiCalls")
         int status = lua_pcall(L, 2, 1, 0);
         CHECK(status == LUA_OK);
         CHECK(lua_isnumber(L, -1));
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 42);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 42);
         lua_pop(L, 1);
     }
 
@@ -2971,7 +2972,7 @@ TEST_CASE("ApiCalls")
         lua_setfenv(L, -2);
 
         lua_call(L, 0, 1);
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 42);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 42);
         lua_pop(L, 1);
 
         // this one calls original function again
@@ -2984,7 +2985,7 @@ TEST_CASE("ApiCalls")
     {
         lua_getfield(L, LUA_GLOBALSINDEX, "incuv");
         lua_call(L, 0, 1);
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 1);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 1);
         lua_pop(L, 1);
 
         lua_getfield(L, LUA_GLOBALSINDEX, "incuv");
@@ -2993,16 +2994,16 @@ TEST_CASE("ApiCalls")
         lua_clonefunction(L, -2);
 
         lua_call(L, 0, 1);
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 2);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 2);
         lua_pop(L, 1);
 
         lua_call(L, 0, 1);
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 3);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 3);
         lua_pop(L, 1);
 
         // this one calls original function again
         lua_call(L, 0, 1);
-        CHECK(moo_todouble(lua_tonumber(L, -1)) == 4);
+        CHECK(hostToDouble(lua_tonumber(L, -1)) == 4);
         lua_pop(L, 1);
     }
 
@@ -4414,7 +4415,7 @@ TEST_CASE("Userdata")
 
                     if (strcmp(name, "value") == 0)
                     {
-                        double value = moo_todouble(luaL_checknumber(L, 3));
+                        double value = hostToDouble(luaL_checknumber(L, 3));
                         *static_cast<int64_t*>(p) = int64_t(value);
                         return 0;
                     }
@@ -4581,7 +4582,7 @@ TEST_CASE("Userdata")
                 L,
                 [](lua_State* L)
                 {
-                    double v = moo_todouble(luaL_checknumber(L, 1));
+                    double v = hostToDouble(luaL_checknumber(L, 1));
                     pushInt64(L, int64_t(v));
                     return 1;
                 },
@@ -4895,7 +4896,7 @@ TEST_CASE("HugeFunction")
     int status = lua_resume(L, nullptr, 0);
     REQUIRE(status == 0);
 
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 42);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 42);
 }
 
 TEST_CASE("HugeFunctionLoadFailure")
@@ -5014,7 +5015,7 @@ TEST_CASE("HugeConstantTable")
     int status = lua_resume(L, nullptr, 0);
     REQUIRE(status == 0);
 
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 3);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 3);
 }
 
 TEST_CASE("LargeNestedClosure")
@@ -5061,7 +5062,7 @@ TEST_CASE("LargeNestedClosure")
     int status = lua_resume(L, nullptr, 0);
     REQUIRE(status == 0);
 
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == kCount);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == kCount);
 }
 
 TEST_CASE("ExportEdgeCase")
@@ -5173,7 +5174,7 @@ TEST_CASE("LargeModuleA64")
     int status = lua_resume(L, nullptr, 0);
     REQUIRE(status == 0);
 
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 140000);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 140000);
 }
 
 TEST_CASE("IrInstructionLimit")
@@ -5479,7 +5480,7 @@ TEST_CASE("CodegenRandomizeFunctionalCorrectness")
     int callResult = lua_pcall(L, 0, 1, 0);
     REQUIRE_MESSAGE(callResult == 0, lua_tostring(L, -1));
 
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 42.0);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 42.0);
 }
 
 // Ensure that we have bytecode output module linked in

@@ -61,7 +61,7 @@ inline void storeVecResult3(Luau::CodeGen::IrBuilder& build, int reg, Luau::Code
 {
     using namespace Luau::CodeGen;
 
-    if constexpr (LUA_VECTOR_DOUBLE == 1)
+    if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
     {
         build.inst(IrCmd::STORE_POINTER, build.vmReg(reg), build.inst(IrCmd::NEW_VECTOR, x, y, z));
         build.inst(IrCmd::STORE_TAG, build.vmReg(reg), build.constTag(LUA_TVECTOR));
@@ -79,7 +79,7 @@ inline bool vectorAccess(Luau::CodeGen::IrBuilder& build, const char* member, si
 
     if (compareMemberName(member, memberLength, "Magnitude"))
     {
-        if constexpr (LUA_VECTOR_DOUBLE == 1)
+        if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
         {
             IrOp ptr = build.inst(IrCmd::LOAD_POINTER, build.vmReg(sourceReg));
 
@@ -122,7 +122,7 @@ inline bool vectorAccess(Luau::CodeGen::IrBuilder& build, const char* member, si
 
     if (compareMemberName(member, memberLength, "Unit"))
     {
-        if constexpr (LUA_VECTOR_DOUBLE == 1)
+        if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
         {
             IrOp ptr = build.inst(IrCmd::LOAD_POINTER, build.vmReg(sourceReg));
 
@@ -203,7 +203,7 @@ inline bool vectorNamecall(
     {
         build.loadAndCheckTag(build.vmReg(argResReg + 2), LUA_TVECTOR, build.vmExit(pcpos));
 
-        if constexpr (LUA_VECTOR_DOUBLE == 1)
+        if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
         {
             IrOp ptr1 = build.inst(IrCmd::LOAD_POINTER, build.vmReg(sourceReg));
             IrOp ptr2 = build.inst(IrCmd::LOAD_POINTER, build.vmReg(argResReg + 2));
@@ -263,7 +263,7 @@ inline bool vectorNamecall(
     {
         build.loadAndCheckTag(build.vmReg(argResReg + 2), LUA_TVECTOR, build.vmExit(pcpos));
 
-        if constexpr (LUA_VECTOR_DOUBLE == 1)
+        if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
         {
             IrOp ptr1 = build.inst(IrCmd::LOAD_POINTER, build.vmReg(sourceReg));
             IrOp ptr2 = build.inst(IrCmd::LOAD_POINTER, build.vmReg(argResReg + 2));
@@ -485,7 +485,7 @@ inline bool userdataAccess(
             IrOp y = build.inst(IrCmd::BUFFER_READF32, udata, build.constInt(offsetof(Vertex, pos[1])), build.constTag(LUA_TUSERDATA));
             IrOp z = build.inst(IrCmd::BUFFER_READF32, udata, build.constInt(offsetof(Vertex, pos[2])), build.constTag(LUA_TUSERDATA));
 
-            if constexpr (LUA_VECTOR_DOUBLE == 1)
+            if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
             {
                 x = build.inst(IrCmd::FLOAT_TO_NUM, x);
                 y = build.inst(IrCmd::FLOAT_TO_NUM, y);
@@ -505,7 +505,7 @@ inline bool userdataAccess(
             IrOp y = build.inst(IrCmd::BUFFER_READF32, udata, build.constInt(offsetof(Vertex, normal[1])), build.constTag(LUA_TUSERDATA));
             IrOp z = build.inst(IrCmd::BUFFER_READF32, udata, build.constInt(offsetof(Vertex, normal[2])), build.constTag(LUA_TUSERDATA));
 
-            if constexpr (LUA_VECTOR_DOUBLE == 1)
+            if constexpr (false) // moo: no double vector (LUA_VECTOR_DOUBLE is refused)
             {
                 x = build.inst(IrCmd::FLOAT_TO_NUM, x);
                 y = build.inst(IrCmd::FLOAT_TO_NUM, y);

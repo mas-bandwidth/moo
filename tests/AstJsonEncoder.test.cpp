@@ -62,11 +62,12 @@ TEST_CASE("encode_constants")
 {
     AstExprConstantNil nil{Location()};
     AstExprConstantBool b{Location(), true};
-    AstExprConstantNumber n{Location(), 8.2};
-    AstExprConstantNumber bigNum{Location(), 0.1677721600000003};
-    AstExprConstantNumber positiveInfinity{Location(), INFINITY};
-    AstExprConstantNumber negativeInfinity{Location(), -INFINITY};
-    AstExprConstantNumber nan{Location(), NAN};
+    // moo: a number node holds its raw Q48.16 value, and the encoder prints the shortest decimal that reads back to it
+    AstExprConstantNumber n{Location(), 537395};             // nearest to 8.2
+    AstExprConstantNumber bigNum{Location(), 10995};         // nearest to 0.1677721600000003
+    AstExprConstantNumber largest{Location(), MOO_NUMBER_MAX};
+    AstExprConstantNumber negative{Location(), -98304};      // -1.5
+    AstExprConstantNumber zero{Location(), 0};
     AstExprConstantInteger intSmall{Location(), 42};
     AstExprConstantInteger intNeg{Location(), -1};
     AstExprConstantInteger intLarge{Location(), 0x7FFFFFFFFFFFFFFFLL};
@@ -82,11 +83,11 @@ TEST_CASE("encode_constants")
 
     CHECK_EQ(R"({"type":"AstExprConstantNil","location":"0,0 - 0,0"})", toJson(&nil));
     CHECK_EQ(R"({"type":"AstExprConstantBool","location":"0,0 - 0,0","value":true})", toJson(&b));
-    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":8.1999999999999993})", toJson(&n));
-    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":0.16777216000000031})", toJson(&bigNum));
-    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":Infinity})", toJson(&positiveInfinity));
-    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":-Infinity})", toJson(&negativeInfinity));
-    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":NaN})", toJson(&nan));
+    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":8.2})", toJson(&n));
+    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":0.16777})", toJson(&bigNum));
+    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":140737488355327.99998})", toJson(&largest));
+    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":-1.5})", toJson(&negative));
+    CHECK_EQ(R"({"type":"AstExprConstantNumber","location":"0,0 - 0,0","value":0})", toJson(&zero));
     CHECK_EQ(R"({"type":"AstExprConstantInteger","location":"0,0 - 0,0","value":42})", toJson(&intSmall));
     CHECK_EQ(R"({"type":"AstExprConstantInteger","location":"0,0 - 0,0","value":-1})", toJson(&intNeg));
     CHECK_EQ(R"({"type":"AstExprConstantInteger","location":"0,0 - 0,0","value":9223372036854775807})", toJson(&intLarge));
@@ -172,7 +173,7 @@ TEST_CASE_FIXTURE(JsonEncoderFixture, "encode_table_indexer")
 
 TEST_CASE("encode_AstExprGroup")
 {
-    AstExprConstantNumber number{Location{}, 5.0};
+    AstExprConstantNumber number{Location{}, 5 * 65536};
     AstExprGroup group{Location{}, &number};
 
     std::string json = toJson(&group);

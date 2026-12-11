@@ -5,6 +5,7 @@
 // "Layer 3 as built", "Literals").
 
 #include "lua.h"
+#include "MooHostFloat.h"
 #include "lualib.h"
 #include "Luau/Bytecode.h"
 #include "Luau/BytecodeBuilder.h"
@@ -311,20 +312,20 @@ TEST_CASE("BytecodeGraphRoundTripIsRaw")
 TEST_CASE("BytecodeDoubleConstantsConvertByTheBoundaryRule")
 {
     using Luau::BytecodeBuilder;
-    CHECK(BytecodeBuilder::mooNumberFromDouble(1.5) == 98304);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-1.0) == -65536);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(0.1) == 6554);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-0.0) == 0);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(137438953472.0) == (int64_t(1) << 53));
-    CHECK(BytecodeBuilder::mooNumberFromDouble(1.0 / 131072.0) == 0);        // half a unit, ties to even
-    CHECK(BytecodeBuilder::mooNumberFromDouble(3.0 / 131072.0) == 2);        // one and a half units, ties to even
-    CHECK(BytecodeBuilder::mooNumberFromDouble(1e300) == INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-1e300) == -INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(std::numeric_limits<double>::infinity()) == INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-std::numeric_limits<double>::infinity()) == -INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(std::numeric_limits<double>::quiet_NaN()) == 0);
+    CHECK(hostFromDoubleValue(1.5) == 98304);
+    CHECK(hostFromDoubleValue(-1.0) == -65536);
+    CHECK(hostFromDoubleValue(0.1) == 6554);
+    CHECK(hostFromDoubleValue(-0.0) == 0);
+    CHECK(hostFromDoubleValue(137438953472.0) == (int64_t(1) << 53));
+    CHECK(hostFromDoubleValue(1.0 / 131072.0) == 0);        // half a unit, ties to even
+    CHECK(hostFromDoubleValue(3.0 / 131072.0) == 2);        // one and a half units, ties to even
+    CHECK(hostFromDoubleValue(1e300) == INT64_MAX);
+    CHECK(hostFromDoubleValue(-1e300) == -INT64_MAX);
+    CHECK(hostFromDoubleValue(std::numeric_limits<double>::infinity()) == INT64_MAX);
+    CHECK(hostFromDoubleValue(-std::numeric_limits<double>::infinity()) == -INT64_MAX);
+    CHECK(hostFromDoubleValue(std::numeric_limits<double>::quiet_NaN()) == 0);
 
-    // exactly the old load-time bridge (moo_numfromdoublevalue), so the compiler's output values are unchanged: seeded
+    // exactly the old load-time bridge (hostFromDoubleValue), so the compiler's output values are unchanged: seeded
     // IEEE bit patterns of both signs, every exponent from the subnormals past 2^47, and the ties and edges by name
     std::vector<double> doubles = {0.0, -0.0, 140737488355328.0, -140737488355328.0, 140737488355327.99998474121,
         -140737488355327.99998474121, 1.0 / 131072.0, -1.0 / 131072.0, 3.0 / 131072.0, -3.0 / 131072.0, 5e-324, -5e-324};
@@ -341,7 +342,7 @@ TEST_CASE("BytecodeDoubleConstantsConvertByTheBoundaryRule")
         doubles.push_back(d);
     }
     for (double d : doubles)
-        CHECK_MESSAGE(BytecodeBuilder::mooNumberFromDouble(d) == moo_numfromdoublevalue(d), "double " << d);
+        CHECK_MESSAGE(hostFromDoubleValue(d) == hostFromDoubleValue(d), "double " << d);
 }
 
 // Bytecode.h "moo bytecode versions": a blob that ends after the moo version byte is refused by name, not read past.

@@ -1,5 +1,6 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "Luau/Parser.h"
+#include "MooHostFloat.h"
 
 #include "AstQueryDsl.h"
 #include "Fixture.h"
@@ -800,12 +801,12 @@ TEST_CASE_FIXTURE(Fixture, "parse_numbers_decimal" * doctest::skip())
 
     AstStatReturn* str = stat->as<AstStatBlock>()->body.data[0]->as<AstStatReturn>();
     CHECK(str->list.size == 6);
-    CHECK_EQ(str->list.data[0]->as<AstExprConstantNumber>()->value, 1.0);
-    CHECK_EQ(str->list.data[1]->as<AstExprConstantNumber>()->value, 0.5);
-    CHECK_EQ(str->list.data[2]->as<AstExprConstantNumber>()->value, 1.5);
-    CHECK_EQ(str->list.data[3]->as<AstExprConstantNumber>()->value, 1.0e-5);
-    CHECK_EQ(str->list.data[4]->as<AstExprConstantNumber>()->value, 1.5e-5);
-    CHECK_EQ(str->list.data[5]->as<AstExprConstantNumber>()->value, 12345.125);
+    CHECK_EQ(str->list.data[0]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(1.0));
+    CHECK_EQ(str->list.data[1]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(0.5));
+    CHECK_EQ(str->list.data[2]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(1.5));
+    CHECK_EQ(str->list.data[3]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(1.0e-5));
+    CHECK_EQ(str->list.data[4]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(1.5e-5));
+    CHECK_EQ(str->list.data[5]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(12345.125));
 
     if (FFlag::LuauIntegerType2)
     {
@@ -829,10 +830,10 @@ TEST_CASE_FIXTURE(Fixture, "parse_numbers_hexadecimal" * doctest::skip())
 
     AstStatReturn* str = stat->as<AstStatBlock>()->body.data[0]->as<AstStatReturn>();
     CHECK(str->list.size == 4);
-    CHECK_EQ(str->list.data[0]->as<AstExprConstantNumber>()->value, 0xab);
-    CHECK_EQ(str->list.data[1]->as<AstExprConstantNumber>()->value, 0xAB05);
-    CHECK_EQ(str->list.data[2]->as<AstExprConstantNumber>()->value, 0xFFFF);
-    CHECK_EQ(str->list.data[3]->as<AstExprConstantNumber>()->value, double(ULLONG_MAX));
+    CHECK_EQ(str->list.data[0]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(0xab));
+    CHECK_EQ(str->list.data[1]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(0xAB05));
+    CHECK_EQ(str->list.data[2]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(0xFFFF));
+    CHECK_EQ(str->list.data[3]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(double(ULLONG_MAX)));
 
     if (FFlag::LuauIntegerType2)
     {
@@ -858,10 +859,10 @@ TEST_CASE_FIXTURE(Fixture, "parse_numbers_binary" * doctest::skip())
 
     AstStatReturn* str = stat->as<AstStatBlock>()->body.data[0]->as<AstStatReturn>();
     CHECK(str->list.size == 4);
-    CHECK_EQ(str->list.data[0]->as<AstExprConstantNumber>()->value, 1);
-    CHECK_EQ(str->list.data[1]->as<AstExprConstantNumber>()->value, 0);
-    CHECK_EQ(str->list.data[2]->as<AstExprConstantNumber>()->value, 42);
-    CHECK_EQ(str->list.data[3]->as<AstExprConstantNumber>()->value, double(ULLONG_MAX));
+    CHECK_EQ(str->list.data[0]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(1));
+    CHECK_EQ(str->list.data[1]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(0));
+    CHECK_EQ(str->list.data[2]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(42));
+    CHECK_EQ(str->list.data[3]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(double(ULLONG_MAX)));
 
     if (FFlag::LuauIntegerType2)
     {
@@ -1908,27 +1909,27 @@ return
 
     num = ret->list.data[0]->as<AstExprConstantNumber>();
     REQUIRE(num != nullptr);
-    CHECK_EQ(num->value, 1.0);
+    CHECK_EQ(num->rawValue, hostFromDoubleValue(1.0));
 
     num = ret->list.data[1]->as<AstExprConstantNumber>();
     REQUIRE(num != nullptr);
-    CHECK_EQ(num->value, 1.5);
+    CHECK_EQ(num->rawValue, hostFromDoubleValue(1.5));
 
     num = ret->list.data[2]->as<AstExprConstantNumber>();
     REQUIRE(num != nullptr);
-    CHECK_EQ(num->value, 0.5);
+    CHECK_EQ(num->rawValue, hostFromDoubleValue(0.5));
 
     num = ret->list.data[3]->as<AstExprConstantNumber>();
     REQUIRE(num != nullptr);
-    CHECK_EQ(num->value, 123456);
+    CHECK_EQ(num->rawValue, hostFromDoubleValue(123456));
 
     num = ret->list.data[4]->as<AstExprConstantNumber>();
     REQUIRE(num != nullptr);
-    CHECK_EQ(num->value, 0x1234);
+    CHECK_EQ(num->rawValue, hostFromDoubleValue(0x1234));
 
     num = ret->list.data[5]->as<AstExprConstantNumber>();
     REQUIRE(num != nullptr);
-    CHECK_EQ(num->value, 0x15);
+    CHECK_EQ(num->rawValue, hostFromDoubleValue(0x15));
 }
 
 TEST_CASE_FIXTURE(Fixture, "end_extent_of_functions_unions_and_intersections")
@@ -3178,7 +3179,7 @@ TEST_CASE_FIXTURE(Fixture, "parse_const")
     REQUIRE_EQ(std::string(local->name.value), "f");
     REQUIRE(local->isConst);
     REQUIRE(statLocal->values.data[0]->is<AstExprConstantNumber>());
-    REQUIRE_EQ(statLocal->values.data[0]->as<AstExprConstantNumber>()->value, 42);
+    REQUIRE_EQ(statLocal->values.data[0]->as<AstExprConstantNumber>()->rawValue, hostFromDoubleValue(42));
 }
 
 TEST_CASE_FIXTURE(Fixture, "parse_const_multi_initialize")

@@ -1,5 +1,6 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "Luau/Sccp.h"
+#include "MooHostFloat.h"
 #include "Luau/Bytecode.h"
 #include "Luau/BytecodeDump.h"
 #include "Luau/BytecodeGraph.h"
@@ -130,10 +131,10 @@ TEST_CASE("sccp_phi_filters_dead_predecessor")
     func.addEdge(entry, bTrue, BcBlockEdgeKind::Branch);
     func.addEdge(entry, bFalse, BcBlockEdgeKind::Fallthrough);
 
-    BcOp trueValue = func.addInst(LOP_LOADK, bTrue, {addVmConstNumber(func, 42.0)}, Reg(1));
+    BcOp trueValue = func.addInst(LOP_LOADK, bTrue, {addVmConstNumberRaw(func, hostFromDoubleValue(42.0))}, Reg(1));
     func.addEdge(bTrue, merge, BcBlockEdgeKind::Fallthrough);
 
-    BcOp falseValue = func.addInst(LOP_LOADK, bFalse, {addVmConstNumber(func, 99.0)}, Reg(1));
+    BcOp falseValue = func.addInst(LOP_LOADK, bFalse, {addVmConstNumberRaw(func, hostFromDoubleValue(99.0))}, Reg(1));
     func.addEdge(bFalse, merge, BcBlockEdgeKind::Fallthrough);
 
     BcOp phi0 = func.addPhi(merge, {trueValue, falseValue}, Reg(1));
@@ -187,7 +188,7 @@ TEST_CASE("sccp_erases_trivial_phi")
     BcOp entry = func.entryBlock = func.addBlock();
     BcOp exit = func.exitBlock = func.addBlock();
 
-    BcOp value = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, 42.0)}, Reg(0));
+    BcOp value = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(42.0))}, Reg(0));
     func.addEdge(entry, exit, BcBlockEdgeKind::Fallthrough);
 
     BcOp phi = func.addPhi(exit, {value, value}, Reg(0));
@@ -219,7 +220,7 @@ TEST_CASE("sccp_loadk_mul_to_mulk")
     BcOp entry = func.entryBlock = func.addBlock();
     BcOp exit = func.exitBlock = func.addBlock();
 
-    BcOp constant = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, 42.0)}, Reg(0));
+    BcOp constant = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(42.0))}, Reg(0));
     BcOp upvalue = func.addInst(LOP_GETUPVAL, entry, {func.addVmUpvalue(0)}, Reg(1));
     BcOp result = func.addInst(LOP_MUL, entry, {constant, upvalue}, Reg(2));
     func.addInst(LOP_RETURN, entry, {func.addImmInt(1), result});
@@ -286,7 +287,7 @@ TEST_CASE("sccp_loadk_div_to_divrk")
     BcOp entry = func.entryBlock = func.addBlock();
     BcOp exit = func.exitBlock = func.addBlock();
 
-    BcOp constant = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, 42.0)}, Reg(0));
+    BcOp constant = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(42.0))}, Reg(0));
     BcOp upvalue = func.addInst(LOP_GETUPVAL, entry, {func.addVmUpvalue(0)}, Reg(1));
     BcOp result = func.addInst(LOP_DIV, entry, {constant, upvalue}, Reg(2));
     func.addInst(LOP_RETURN, entry, {func.addImmInt(1), result});
@@ -356,15 +357,15 @@ TEST_CASE("sccp_nan_compare_check1" * doctest::skip())
     BcOp bFalse = func.addBlock();
     BcOp exit = func.exitBlock = func.addBlock();
 
-    BcOp nan = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, std::numeric_limits<double>::quiet_NaN())}, Reg(0));
+    BcOp nan = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(std::numeric_limits<double>::quiet_NaN()))}, Reg(0));
     func.addInst(LOP_JUMPIFEQ, entry, {nan, nan, bTrue});
     func.addEdge(entry, bTrue, BcBlockEdgeKind::Branch);
     func.addEdge(entry, bFalse, BcBlockEdgeKind::Fallthrough);
 
-    func.addInst(LOP_RETURN, bTrue, {func.addImmInt(1), addVmConstNumber(func, 1.0)});
+    func.addInst(LOP_RETURN, bTrue, {func.addImmInt(1), addVmConstNumberRaw(func, hostFromDoubleValue(1.0))});
     func.addEdge(bTrue, exit, BcBlockEdgeKind::Fallthrough);
 
-    func.addInst(LOP_RETURN, bFalse, {func.addImmInt(1), addVmConstNumber(func, 0.0)});
+    func.addInst(LOP_RETURN, bFalse, {func.addImmInt(1), addVmConstNumberRaw(func, hostFromDoubleValue(0.0))});
     func.addEdge(bFalse, exit, BcBlockEdgeKind::Fallthrough);
 
     BcVmConstImpl impl(func);
@@ -401,15 +402,15 @@ TEST_CASE("sccp_nan_compare_check2" * doctest::skip())
     BcOp bFalse = func.addBlock();
     BcOp exit = func.exitBlock = func.addBlock();
 
-    BcOp nan = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, std::numeric_limits<double>::quiet_NaN())}, Reg(0));
+    BcOp nan = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(std::numeric_limits<double>::quiet_NaN()))}, Reg(0));
     func.addInst(LOP_JUMPIFLE, entry, {nan, nan, bTrue});
     func.addEdge(entry, bTrue, BcBlockEdgeKind::Branch);
     func.addEdge(entry, bFalse, BcBlockEdgeKind::Fallthrough);
 
-    func.addInst(LOP_RETURN, bTrue, {func.addImmInt(1), addVmConstNumber(func, 1.0)});
+    func.addInst(LOP_RETURN, bTrue, {func.addImmInt(1), addVmConstNumberRaw(func, hostFromDoubleValue(1.0))});
     func.addEdge(bTrue, exit, BcBlockEdgeKind::Fallthrough);
 
-    func.addInst(LOP_RETURN, bFalse, {func.addImmInt(1), addVmConstNumber(func, 0.0)});
+    func.addInst(LOP_RETURN, bFalse, {func.addImmInt(1), addVmConstNumberRaw(func, hostFromDoubleValue(0.0))});
     func.addEdge(bFalse, exit, BcBlockEdgeKind::Fallthrough);
 
     BcVmConstImpl impl(func);
@@ -446,16 +447,16 @@ TEST_CASE("sccp_nan_compare_check3" * doctest::skip())
     BcOp bFalse = func.addBlock();
     BcOp exit = func.exitBlock = func.addBlock();
 
-    BcOp one = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, 1.0)}, Reg(0));
-    BcOp nan = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, std::numeric_limits<double>::quiet_NaN())}, Reg(1));
+    BcOp one = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(1.0))}, Reg(0));
+    BcOp nan = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(std::numeric_limits<double>::quiet_NaN()))}, Reg(1));
     func.addInst(LOP_JUMPIFNOTLE, entry, {one, nan, bTrue});
     func.addEdge(entry, bTrue, BcBlockEdgeKind::Branch);
     func.addEdge(entry, bFalse, BcBlockEdgeKind::Fallthrough);
 
-    func.addInst(LOP_RETURN, bTrue, {func.addImmInt(1), addVmConstNumber(func, 1.0)});
+    func.addInst(LOP_RETURN, bTrue, {func.addImmInt(1), addVmConstNumberRaw(func, hostFromDoubleValue(1.0))});
     func.addEdge(bTrue, exit, BcBlockEdgeKind::Fallthrough);
 
-    func.addInst(LOP_RETURN, bFalse, {func.addImmInt(1), addVmConstNumber(func, 0.0)});
+    func.addInst(LOP_RETURN, bFalse, {func.addImmInt(1), addVmConstNumberRaw(func, hostFromDoubleValue(0.0))});
     func.addEdge(bFalse, exit, BcBlockEdgeKind::Fallthrough);
 
     BcVmConstImpl impl(func);
@@ -491,7 +492,7 @@ TEST_CASE("sccp_loadn_plus_loadk_fold")
     BcOp exit = func.exitBlock = func.addBlock();
 
     BcOp lhs = func.addInst(LOP_LOADN, entry, {func.addImmInt(1)}, Reg(0));
-    BcOp rhs = func.addInst(LOP_LOADK, entry, {addVmConstNumber(func, 2.0)}, Reg(1));
+    BcOp rhs = func.addInst(LOP_LOADK, entry, {addVmConstNumberRaw(func, hostFromDoubleValue(2.0))}, Reg(1));
     BcOp result = func.addInst(LOP_ADD, entry, {lhs, rhs}, Reg(2));
     func.addInst(LOP_RETURN, entry, {func.addImmInt(1), result});
     func.addEdge(entry, exit, BcBlockEdgeKind::Fallthrough);

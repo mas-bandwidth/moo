@@ -258,6 +258,7 @@ function and a fixed seed of zero, and moo never adds a random seed.
 the heap trigger, step size and goal are integer arithmetic on a counter. The PI controller
 becomes integer arithmetic on the same counter, or is removed. `lua_clock` and the GC
 timing metrics are deleted from the VM (a host that wants profiling times the calls it makes).
+Done: `VM/src/lperf.cpp` and every `LUAI_GCMETRICS` block are gone (DESIGN.md "Zero floating point").
 
 ### 5. GC accounting by `sizeof`
 
@@ -448,7 +449,7 @@ new tags after `LUA_TOBJECT` (DESIGN.md "Layer 3b as built"): `LUA_TVEC3` 14,
 - `VM/src/lstrlib.cpp:1268` and `:1361-1369` `string.pack`/`unpack` formats `f`, `d`, `n`.
 
 **Fixed in layer 3:** they convert in integer arithmetic: decode the IEEE bit pattern to Q48.16
-with the one boundary rounding rule (`moo_numfromdouble`; a NaN, infinity or out-of-range value
+with the one boundary rounding rule (`moo_numfromieeebits`, on the bits; a NaN, infinity or out-of-range value
 raises a named error) and encode Q48.16 to the nearest float bit pattern the same way
 (`moo_numtofloatbits` / `moo_numtodoublebits`); `string.pack` format `n` is the raw Q48.16 int64.
 No FPU is involved.
