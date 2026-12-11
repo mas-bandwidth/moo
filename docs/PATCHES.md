@@ -55,6 +55,19 @@ edits them, except where a row above records the seam.
 | `VM/src/lvm.h` | declares `luaV_doarithtemp`, the slow path of the expression-temporary opcodes (DESIGN.md "Expression-temporary reuse"). |
 | `VM/src/lvmload.cpp` | the loader accepts only the moo bytecode version, reads number constants as raw Q48.16, and refuses a vector constant and `INT64_MIN` by name (DESIGN.md "Literals", "Layer 3 as built", "vec3, quat and transform"); the GC pause threshold is 64 bits wide (DETERMINISM.md, 5). |
 | `VM/src/lvmutils.cpp` | division by zero is the named error, a checked overflow stops with the named error, and the numeric `for` trip count is exact with a zero step refused (DESIGN.md "Division by zero", "Overflow", "Exact integers"); vec3 arithmetic, equality and component reads (DESIGN.md "Layer 3b as built"); quat `*` (fixMulQuat, fixRotateVector), equality and component reads (DESIGN.md "Layer 3b as built"); transform `*` (compose, point), equality and `t.p`/`t.q` (DESIGN.md "Layer 3b as built"); `luaV_doarithtemp` writes a vec3, quat or transform result into an expression temporary, and a metamethod call moves the fence (DESIGN.md "Expression-temporary reuse"). layer 3c equality (DESIGN.md "Layer 3c as built"). Layer 3c's mat3 operators and the narrow types' component reads, through `moo_narrow_arith` and `moo_narrow_index` (DESIGN.md "Layer 3c as built", N2). |
+| `VM/include/luaconf.h` | `LUA_VECTOR_DOUBLE` and `LUA_VECTOR_TYPE` removed with the float vector; defining `LUA_VECTOR_DOUBLE` is an error (DESIGN.md "Zero floating point"). |
+| `VM/src/lnumprint.cpp` | Luau's Schubfach double printer (`luai_num2str`) removed; only `luai_int2str` remains (DESIGN.md "Zero floating point"). |
+| `VM/src/lperf.cpp` | deleted: `lua_clock`; the VM reads no clock and has no double (DESIGN.md "Zero floating point"; DETERMINISM.md 4). |
+| `VM/src/lvector.cpp` | deleted: the float vector's GC object (DESIGN.md "Zero floating point"). |
+| `VM/src/lvector.h` | deleted, with `lvector.cpp` (DESIGN.md "Zero floating point"). |
+
+### Common
+
+| file | why |
+|---|---|
+| `Common/include/Luau/InsertionOrderedMap.h` | its index is a `std::map`, not `std::unordered_map` (libc++'s load factor is float, inline) (DESIGN.md "Zero floating point"). |
+| `Common/include/Luau/TimeTrace.h` | `getClockNanoseconds` (integer) replaces `double getClock()` (DESIGN.md "Zero floating point"). |
+| `Common/src/TimeTrace.cpp` | the clock in integer nanoseconds (DESIGN.md "Zero floating point"). |
 
 ### Compiler
 
@@ -69,6 +82,9 @@ edits them, except where a row above records the seam.
 | `Compiler/src/CostModel.h` | `getTripCount` takes raw Q48.16 bounds (`fixed_t`), not doubles (DESIGN.md "Layer 3 as built"). |
 | `Compiler/src/TableShape.cpp` | the array-size hint reads a constant index and the `for` bounds as raw Q48.16 values, not the doubles beside them; the hints, and so the bytecode, are unchanged (DESIGN.md "Layer 3 as built"). |
 | `Compiler/src/Types.cpp` | `math.noise`, now a fixed fastcall (`LBF_MATH_NOISE`), resolves to the number type like the other math builtins (DESIGN.md "math library"); four type tests bind no unused variable, so clang-cl builds it without `-Wunused-but-set-variable`. |
+| `Compiler/include/Luau/Compiler.h` | `setCompileConstantNumberRaw` replaces the double setter; the float vector setters are removed (DESIGN.md "Zero floating point"). |
+| `Compiler/include/luacode.h` | `luau_set_compile_constant_numberraw` replaces the double setter; the float vector setters are removed (DESIGN.md "Zero floating point"). |
+| `Compiler/src/lcode.cpp` | the C wrappers of the raw number setter; the float vector setters are removed (DESIGN.md "Zero floating point"). |
 
 ### Ast
 
@@ -77,6 +93,8 @@ edits them, except where a row above records the seam.
 | `Ast/include/Luau/Ast.h` | a number literal carries its raw Q48.16 value and the parser's out-of-range and below-resolution results (DESIGN.md "Literals"). |
 | `Ast/src/Ast.cpp` | a node built from a double keeps that double and takes the nearest raw value through the saturating bridge (DESIGN.md "Literals", "Boundary"). |
 | `Ast/src/Parser.cpp` | the parser reads a decimal literal as an exact rational rounded once to Q48.16, refuses an integer literal, and reports out of range and below resolution (DESIGN.md "Literals", "integer"). |
+| `Ast/src/Allocator.cpp` | block alignment by `int64_t`, not `double` (DESIGN.md "Zero floating point"). |
+| `Ast/src/PrettyPrinter.cpp` | a number prints by moo's exact formatter from its raw value; no double (DESIGN.md "Zero floating point"). |
 
 ### Analysis
 
@@ -88,6 +106,14 @@ edits them, except where a row above records the seam.
 | `Analysis/src/Linter.cpp` | a source literal that is nonzero but rounds to zero is the below-resolution warning; out of range is left to the parser (DESIGN.md "Literals"). |
 | `Analysis/src/TypeFunctionRuntime.cpp` | the runtime pushes a zero integer instead of a zero double across the number boundary (DESIGN.md "Boundary"). |
 | `Analysis/src/TypeUtils.cpp` | the two `std::any_of` loops are written out so Clang 21 and libstdc++ 15 do not trip `-Wpass-failed` in the Werror build (DESIGN.md "Upstream merges"). |
+| `Analysis/include/Luau/NotNull.h` | a `std::less` for `NotNull`, since `InsertionOrderedMap` keys by order (DESIGN.md "Zero floating point"). |
+| `Analysis/src/AstJsonEncoder.cpp` | a number node encodes its raw value by moo's exact formatter (DESIGN.md "Zero floating point"). |
+| `Analysis/src/ConstraintSolver.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
+| `Analysis/src/DumpCFG.cpp` | a number node prints its raw value by moo's exact formatter (DESIGN.md "Zero floating point"). |
+| `Analysis/src/FragmentAutocomplete.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
+| `Analysis/src/Frontend.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
+| `Analysis/src/TypeInfer.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
+| `Analysis/src/UserDefinedTypeFunction.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
 
 ### Bytecode
 
@@ -104,6 +130,7 @@ edits them, except where a row above records the seam.
 | `Bytecode/src/BytecodeGraphSerializer.h` | the graph writes the expression-temporary opcodes back as they were read (DESIGN.md "Expression-temporary reuse"). |
 | `Bytecode/src/BytecodeGraph.cpp` | serialization writes and reads the raw 8-byte value and refuses `INT64_MIN` (DESIGN.md "Literals", "Representation"). |
 | `Bytecode/src/Sccp.cpp` | SCCP folds with the fixed operations and scales a `LOADN` integer immediate to its raw Q48.16 value (DESIGN.md "Literals", "Semantics", "Exact integers"). |
+| `Bytecode/include/Luau/BytecodeCallInliner.h` | `std::set` / `std::map` with `BcOpLess` in place of unordered containers (libc++'s load factor is float) (DESIGN.md "Zero floating point"). |
 
 ### CLI
 
@@ -112,6 +139,9 @@ edits them, except where a row above records the seam.
 | `CLI/src/FileUtils.cpp` | the CLI file lookup also accepts the `.moo` source extension (DESIGN.md "Layers", item 1). |
 | `CLI/src/Repl.cpp` | the REPL reads and prints fixed numbers and refuses native codegen by name (DESIGN.md "Layer 3 as built", "Native codegen"); `--version` prints moo's version (`MOO_VERSION`, `VM/include/moo.h`). |
 | `CLI/src/VfsNavigator.cpp` | module lookup tries `.moo` and `init.moo` before `.luau` and `.lua` (DESIGN.md "Layers", item 1). |
+| `CLI/src/Analyze.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
+| `CLI/src/Compile.cpp` | its timings read the integer nanosecond clock and convert to seconds itself (DESIGN.md "Zero floating point"). |
+| `CLI/src/Profiler.cpp` | its own integer microsecond clock, since the VM has no `lua_clock` (DESIGN.md "Zero floating point"). |
 
 ### Config
 
@@ -168,6 +198,10 @@ edits them, except where a row above records the seam.
 | `tests/conformance/sort.luau` | the timing print uses `os.clock`, so the script no longer measures time (DETERMINISM.md, 9). |
 | `tests/conformance/types.luau` | the analyzer and VM no longer define `os` and `vector`, so those globals are ignored rather than required (DESIGN.md "Analyzer", "vec3, quat and transform"); `vec3`, `quat` and `transform` are now checked against the analyzer, and only `quat.slerp`, which the VM refuses by name, is ignored (DESIGN.md "Layer 3b as built"); the conformance runner's test-only `moocheckedbuild` is ignored like `limitedstack` (DESIGN.md "Overflow"). |
 | `tests/require/without_config/types/vector.luau` | the fixture returns a plain table because the vector library is out (DESIGN.md "vec3, quat and transform"). |
+| `tests/AstJsonEncoder.test.cpp` | number nodes are built from raw values and encode by moo's formatter (DESIGN.md "Zero floating point"). |
+| `tests/ConformanceIrHooks.h` | `LUA_VECTOR_DOUBLE` is gone; its arms are `if constexpr (false)` (DESIGN.md "Zero floating point"). |
+| `tests/IrLowering.test.cpp` | host double conversions through `tests/MooHostFloat.h` (not built: codegen is excluded) (DESIGN.md "Zero floating point"). |
+| `tests/main.cpp` | the run timer reads the integer nanosecond clock (DESIGN.md "Zero floating point"). |
 
 ### workflows
 
