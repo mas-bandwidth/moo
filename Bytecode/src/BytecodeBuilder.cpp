@@ -32,7 +32,8 @@ namespace Luau
 static_assert(LBC_VERSION_TARGET >= LBC_VERSION_MIN && LBC_VERSION_TARGET <= LBC_VERSION_MAX, "Invalid bytecode version setup");
 static_assert(LBC_VERSION_MAX <= 127, "Bytecode version should be 7-bit so that we can extend the serialization to use varint transparently");
 
-static int log2(int v)
+// moo: an integer log2, named so it is never mistaken for libm's
+static int intlog2(int v)
 {
     LUAU_ASSERT(v);
 
@@ -48,7 +49,7 @@ static int ceillog2(int v)
 {
     LUAU_ASSERT(v > 0);
 
-    return v == 1 ? 0 : log2(v - 1) + 1;
+    return v == 1 ? 0 : intlog2(v - 1) + 1;
 }
 
 static void writeByte(std::string& ss, unsigned char value)
@@ -1069,7 +1070,7 @@ int BytecodeBuilder::calcLinesSpan() const
         {
             // since not all lines in the range fit in 8b delta, we need to shrink the span
             // next iteration will need to reprocess some lines again since span changed
-            span = 1 << log2(int(next - offset));
+            span = 1 << intlog2(int(next - offset));
         }
     }
     return span;
@@ -1125,7 +1126,7 @@ void BytecodeBuilder::writeLineInfo(std::string& ss) const
             {
                 // since not all lines in the range fit in 8b delta, we need to shrink the span
                 // next iteration will need to reprocess some lines again since span changed
-                span = 1 << log2(int(next - offset));
+                span = 1 << intlog2(int(next - offset));
             }
         }
     }
@@ -1163,7 +1164,7 @@ void BytecodeBuilder::writeLineInfo(std::string& ss) const
     }
 
     // third pass: write resulting data
-    int logspan = log2(span);
+    int logspan = intlog2(span);
 
     writeByte(ss, uint8_t(logspan));
 
