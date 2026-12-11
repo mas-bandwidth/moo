@@ -54,11 +54,10 @@ commit. This is the main thing that differs from Luau:
 - **The math library** is computed in fixed point (no libm); each function's error is measured
   against a correctly rounded reference ([docs/DESIGN.md](docs/DESIGN.md), "math library").
   `tostring` prints the shortest decimal that reads back to the same value.
-- **No floating point, with one exception for now:** the C API's boundary takes IEEE-754 bit patterns
+- **No floating point:** the C API's boundary takes IEEE-754 bit patterns
   (`moo_fromdoublebits`/`moo_todoublebits`), and `buffer` and `string.pack` float formats, convert
-  with one exact integer rule; the VM and compiler hold no `float` or `double`. The exception is
-  `fixed`'s square-root seed (`FIX_SQRT_SEED`), a hardware `sqrt` that seeds an exact integer
-  square root, until `fixed` lands its integer seed ([docs/DESIGN.md](docs/DESIGN.md), "Zero floating point").
+  with one exact integer rule; the VM, the compiler and the vendored `fixed` hold no `float` or `double`
+  ([docs/DESIGN.md](docs/DESIGN.md), "Zero floating point").
 - **`vector` and `integer` are gone.** Luau's float `vector` type is replaced by three
   immutable fixed-point value types, `vec3`, `quat` and `transform`, with operators, libraries,
   C API functions and analyzer types; their results are checked bit for bit against `fixed`'s

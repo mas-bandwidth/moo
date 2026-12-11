@@ -27,7 +27,10 @@ value (`moo_format.h`):
   short values the text is the same, for long ones it is exact where `%g` rounded to six digits);
 - `DumpCFG` prints a number constant by the same formatter (it used `std::to_string`, so `1.5` was `1.500000`).
 
-The compiler's output is unchanged. `fixed`'s `FIX_SQRT_SEED` remains until fixed's integer seed is vendored.
+The compiler's output is unchanged.
+
+`extern/fixed` moves to fixed main after #74: the square-root seed is integer, so `FIX_SQRT_SEED`, the last floating
+point in moo's built code, is gone. Every result is bit-identical (the frozen determinism hashes hold).
 
 ## v1.4.0 — 2026-11-27
 

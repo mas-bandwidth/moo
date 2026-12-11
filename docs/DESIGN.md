@@ -601,9 +601,8 @@ by Luau's `string.format` and stays unsupported. `%q` of a number uses `tostring
 ## Zero floating point
 
 moo has **no floating point type or instruction** in the code a host builds into its program, Common, Ast, Bytecode,
-Compiler, VM and the vendored `fixed`, **with one exception until `fixed` lands its integer seed**: `fixed`'s
-`FIX_SQRT_SEED` (the last item below). Apart from that seed, an archive of those sources disassembles to no floating point
-instruction, and a host can check it with a binary gate.
+Compiler, VM and the vendored `fixed`. An archive of those sources disassembles to no floating point instruction, and a
+host can check it with a binary gate.
 clang must be told not to vectorize (`-fno-vectorize -fno-slp-vectorize`, set in CMakeLists.txt for these targets): its
 vectorizers lower moo's integer code with floating point bit tricks, an int64 lane constant made by `movi` + `fneg.2d` or
 a sign flip by `xorpd`, exact but still floating point instructions. gcc does not. What went, and what replaced it:
@@ -626,10 +625,10 @@ a sign flip by `xorpd`, exact but still floating point instructions. gcc does no
   order is now the same on every platform; the compiler's output did not change (the frozen determinism hashes hold).
 - **Dead double code** in built files is deleted: Luau's Schubfach double printer (`luai_num2str`), the SSE4.1 rounding
   fastcalls, and the double helpers in `lnumutils.h` (`luai_signd`, `luai_lerpd`, the MSVC x87 path and the rest).
-- **`fixed`'s square-root seed** (`FIX_SQRT_SEED`, `fixed.h`) seeds the exact integer square root with the hardware
-  double `sqrt`. It is deterministic (the repair loops make the result exact), but it is a floating point instruction,
-  inlined into every `fixSqrt` / `fixLength` / `fixNormalize` caller. It is replaced upstream in `fixed` by an integer
-  seed and arrives here by moving the pin; until then it is the only floating point in moo's built code.
+- **`fixed`'s square-root seed** (`FIX_SQRT_SEED`, `fixed.h`) seeded the exact integer square root with the hardware
+  double `sqrt`, a floating point instruction inlined into every `fixSqrt` / `fixLength` / `fixNormalize` caller. fixed
+  #74 replaced it with an integer seed (`fixISqrt128High`), bit-identical because the repair loops make the result
+  exact, and moo vendors that commit.
 
 What keeps a `double`: host tools outside the runtime (the analyzer, the CLI, the config reader) and the tests, which are
 hosts. `lua.h` keeps `lua_pushnumber(lua_State*, double) = delete` and its `float` twin: deleted overloads emit no code

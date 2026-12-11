@@ -22,12 +22,13 @@
 set -euo pipefail
 
 FIXED_REPO="https://github.com/mas-bandwidth/fixed.git"
-# fixed main after #66: FIX_SATURATE reaches every add, subtract and reduction (#59-#62), every
-# unsigned negation is spelled (T)0 - x, and the Windows INT128_MIN / 1 divide is defined (#66).
-# fixed v1.5.0, pinned by immutable commit rather than a branch.
-# moo: the commit fixed3d vendors (fixed3d #111); move both together.
-FIXED_PIN="8dda4fcdae38a7fde0a63bd9ba8edc3f2f75ad1c"
-FIXED_VERSION="v1.5.0"
+# fixed main after #74: fixISqrt128High seeds from an integer estimate, so FIX_SQRT_SEED, fixed's
+# last floating point, is gone; every result is bit-identical. Also since v1.5.0: wide and time
+# follow fixed_t's overflow rule (#68), fixed_turn.h (#72), FIX( x ) takes only constants (#73).
+# Pinned by immutable commit rather than a branch.
+# moo: the commit fixed3d vendors (fixed3d #122); move both together.
+FIXED_PIN="ae8f2fb41921fa08d86d86ff6a7f6051243d3ed3"
+FIXED_VERSION="unreleased-ae8f2fb"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$ROOT/extern/fixed"

@@ -15,9 +15,9 @@
 set -eu
 
 FIXED3D_REPO="https://github.com/mas-bandwidth/fixed3d.git"
-# fixed3d main after #111: vendors fixed 8dda4fc, the same pin as tools/revendor-fixed.sh, and BOX3D_FIXED_SATURATE
+# fixed3d main after #122: vendors fixed ae8f2fb, the same pin as tools/revendor-fixed.sh, and BOX3D_FIXED_SATURATE
 # defines FIX_SATURATE before fixed/fixed.h is included.
-FIXED3D_PIN="ae0e52d8b9c6eb7f4c9496d4050cf0da30e0e00d"
+FIXED3D_PIN="044edcb8d7ad8f36c4628b2a1edfa37094b79759"
 
 if [ "$#" -lt 1 ]; then
     echo "usage: tools/moo-fixed3d-compare.sh <build dir> [c++ compiler]" >&2
