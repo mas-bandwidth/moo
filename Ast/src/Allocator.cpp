@@ -36,7 +36,8 @@ Allocator::~Allocator()
 
 void* Allocator::allocate(size_t size)
 {
-    constexpr size_t align = alignof(void*) > alignof(double) ? alignof(void*) : alignof(double);
+    // moo: int64_t, not double (moo has no double); the same alignment on every supported target
+    constexpr size_t align = alignof(void*) > alignof(int64_t) ? alignof(void*) : alignof(int64_t);
 
     if (root)
     {

@@ -1,5 +1,6 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "Luau/Compiler.h"
+#include "MooHostFloat.h"
 #include "Luau/BytecodeBuilder.h"
 #include "Luau/StringUtils.h"
 
@@ -47,25 +48,8 @@ using namespace Luau;
 
 static void luauLibraryConstantLookup(const char* library, const char* member, Luau::CompileConstant* constant)
 {
-    // While 'vector' is built-in, because of LUA_VECTOR_SIZE VM configuration, compiler cannot provide the right default by itself
-    if (strcmp(library, "vector") == 0)
-    {
-        if (strcmp(member, "zero") == 0)
-            return Luau::setCompileConstantVector(constant, 0.0f, 0.0f, 0.0f, 0.0f);
-
-        if (strcmp(member, "one") == 0)
-            return Luau::setCompileConstantVector(constant, 1.0f, 1.0f, 1.0f, 0.0f);
-    }
-
-    if (strcmp(library, "Vector3") == 0)
-    {
-        if (strcmp(member, "one") == 0)
-            return Luau::setCompileConstantVector(constant, 1.0f, 1.0f, 1.0f, 0.0f);
-
-        if (strcmp(member, "xAxis") == 0)
-            return Luau::setCompileConstantVector(constant, 1.0f, 0.0f, 0.0f, 0.0f);
-    }
-
+    // moo: no float vector constant (setCompileConstantVector is removed with the float vector), so 'vector' and
+    // 'Vector3' members are unknown constants
     if (strcmp(library, "test") == 0)
     {
         if (strcmp(member, "some_nil") == 0)
@@ -75,7 +59,7 @@ static void luauLibraryConstantLookup(const char* library, const char* member, L
             return Luau::setCompileConstantBoolean(constant, true);
 
         if (strcmp(member, "some_number") == 0)
-            return Luau::setCompileConstantNumber(constant, 4.75);
+            return Luau::setCompileConstantNumberRaw(constant, hostFromDoubleValue(4.75));
 
         if (strcmp(member, "some_string") == 0)
             return Luau::setCompileConstantString(constant, "test", 4);

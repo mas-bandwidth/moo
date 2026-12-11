@@ -1,5 +1,7 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "Luau/DumpCFG.h"
+
+#include "moo_format.h"
 #include "Luau/Common.h"
 #include "Luau/ControlFlowGraph.h"
 
@@ -47,10 +49,10 @@ struct ExprPrinter : AstVisitor
 
     bool visit(AstExprConstantNumber* node) override
     {
-        if (node->parseResult == ConstantNumberParseResult::Ok && node->value == static_cast<int64_t>(node->value))
-            result += std::to_string(static_cast<int64_t>(node->value));
-        else
-            result += std::to_string(node->value);
+        // moo: the shortest decimal that reads back to exactly the raw value; an integer prints with no fraction
+        char buffer[64];
+        char* end = moo_numtostr(buffer, node->rawValue);
+        result.append(buffer, end);
         return false;
     }
 

@@ -6,9 +6,10 @@
 #include "Luau/StringUtils.h"
 #include "Luau/Common.h"
 
+#include "moo_format.h"
+
 #include <algorithm>
 #include <limits>
-#include <math.h>
 
 LUAU_FASTFLAG(DebugLuauUserDefinedClasses)
 LUAU_FASTFLAG(LuauExportValueSyntax)
@@ -453,14 +454,6 @@ struct Printer
         visualizeNamedTypeList(list, unconditionallyParenthesize, openParenthesesPosition, closeParenthesesPosition, commaPositions, {}, {});
     }
 
-    bool isIntegerish(double d)
-    {
-        if (d <= std::numeric_limits<int>::max() && d >= std::numeric_limits<int>::min())
-            return double(int(d)) == d && !(d == 0.0 && signbit(d));
-        else
-            return false;
-    }
-
     void visualize(AstExpr& expr)
     {
         advance(expr.location.begin);
@@ -498,26 +491,11 @@ struct Printer
             }
             else
             {
-                if (isinf(a->value))
-                {
-                    if (a->value > 0)
-                        writer.literal("1e500");
-                    else
-                        writer.literal("-1e500");
-                }
-                else if (isnan(a->value))
-                    writer.literal("0/0");
-                else
-                {
-                    if (isIntegerish(a->value))
-                        writer.literal(std::to_string(int(a->value)));
-                    else
-                    {
-                        char buffer[100];
-                        size_t len = snprintf(buffer, sizeof(buffer), "%.17g", a->value);
-                        writer.literal(std::string_view{buffer, len});
-                    }
-                }
+                // moo: the shortest decimal that reads back to exactly the raw value (moo_format.h); a number has no
+                // infinity or NaN to spell
+                char buffer[64];
+                char* end = moo_numtostr(buffer, a->rawValue);
+                writer.literal(std::string_view{buffer, size_t(end - buffer)});
             }
         }
         else if (const auto& a = expr.as<AstExprConstantInteger>())

@@ -11,7 +11,7 @@
 #include "Luau/RecursionCounter.h"
 #include "Luau/Scope.h"
 #include "Luau/Substitution.h"
-#include "Luau/TimeTrace.h"
+#include "Luau/AnalysisClock.h"
 #include "Luau/TopoSortStatements.h"
 #include "Luau/ToString.h"
 #include "Luau/Type.h"

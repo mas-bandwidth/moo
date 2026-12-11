@@ -25,15 +25,9 @@ namespace
 
 void vectorLibraryConstantCb(const char* library, const char* member, Luau::CompileConstant* constant)
 {
-    if (strcmp(library, "vector") == 0 || strcmp(library, "Vector3") == 0)
-    {
-        if (strcmp(member, "zero") == 0)
-            Luau::setCompileConstantVector(constant, 0.0f, 0.0f, 0.0f, 0.0f);
-        else if (strcmp(member, "one") == 0)
-            Luau::setCompileConstantVector(constant, 1.0f, 1.0f, 1.0f, 0.0f);
-        else if (strcmp(member, "oned") == 0)
-            Luau::setCompileConstantVectord(constant, 1.0, 2.0, 3.0, 0.0);
-    }
+    // moo: a host has no way to give a float vector constant at all (setCompileConstantVector is removed with the float
+    // vector); the constant stays unknown
+    (void)library, (void)member, (void)constant;
 }
 
 std::string dumpAtOpt(const char* source, int optLevel, bool withVectorOptions = false)

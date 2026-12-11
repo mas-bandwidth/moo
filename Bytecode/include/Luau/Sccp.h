@@ -12,7 +12,6 @@
 #include <optional>
 #include <utility>
 
-#include <math.h>
 
 #include "moo_number.h"
 

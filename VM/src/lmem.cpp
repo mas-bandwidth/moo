@@ -146,7 +146,8 @@ const size_t kExternalAllocatorMetaDataReduction = 24;
 const size_t kSmallPageSize = 16 * 1024 - kExternalAllocatorMetaDataReduction;
 const size_t kLargePageSize = 32 * 1024 - kExternalAllocatorMetaDataReduction;
 
-const size_t kBlockHeader = sizeof(double) > sizeof(void*) ? sizeof(double) : sizeof(void*); // suitable for aligning double & void* on all platforms
+// moo: int64_t, not double (moo has no double): the same size on every platform
+const size_t kBlockHeader = sizeof(int64_t) > sizeof(void*) ? sizeof(int64_t) : sizeof(void*); // suitable for aligning int64_t & void* on all platforms
 const size_t kGCOLinkOffset = (sizeof(GCheader) + sizeof(void*) - 1) & ~(sizeof(void*) - 1); // GCO pages contain freelist links after the GC header
 
 struct SizeClassConfig

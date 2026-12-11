@@ -6,6 +6,7 @@
 #pragma once
 
 #include "lua.h"
+#include "MooHostFloat.h"
 #include "lualib.h"
 #include "luacode.h"
 #include "moo.h"
@@ -24,7 +25,7 @@
 inline lua_Number mooHostNumber(double d)
 {
     int64_t n = 0;
-    int status = moo_fromdouble(d, &n);
+    int status = hostFromDouble(d, &n);
     if (status == MOO_NUMBER_OK)
         return n;
     if (status == MOO_NUMBER_NAN)

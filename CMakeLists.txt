@@ -34,7 +34,7 @@ if(MOO_JIT_INLINER)
     message(FATAL_ERROR "MOO_JIT_INLINER: the JIT inliner folds numbers as doubles and is excluded from moo (docs/DESIGN.md, \"Native codegen\")")
 endif()
 
-option(LUAU_VECTOR_DOUBLE "Use 64-bit doubles for vector components" OFF)
+option(LUAU_VECTOR_DOUBLE "Use 64-bit doubles for vector components (excluded from moo; on is a configure error)" OFF)
 option(LUAU_VECTOR_FOUR_WIDE "Enable 4-wide mode for vectors, adding a 'w' component" OFF)
 
 if(LUAU_BUILD_SHARED AND NOT LUAU_EXTERN_C)
@@ -262,6 +262,22 @@ target_compile_options(Luau.CodeGen PRIVATE ${LUAU_OPTIONS})
 target_compile_options(Luau.VM PRIVATE ${LUAU_OPTIONS})
 target_compile_options(isocline PRIVATE ${LUAU_OPTIONS} ${ISOCLINE_OPTIONS})
 
+# moo: no floating point instruction in the runtime (docs/DESIGN.md, "Zero floating point"). clang's loop and SLP
+# vectorizers lower moo's integer code with floating point bit tricks: an int64 lane constant made by `movi` + `fneg.2d`
+# (table.maxn's max reduction, fixed's saturating normalize) and sign flips with `xorpd` on x86. They are exact, but they
+# are floating point instructions, so the runtime's targets are built without them. moo's code is scalar; nothing
+# measurable is lost. gcc does not do this (checked with gcc 15 at -O3).
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(MOO_NO_VECTORIZE /clang:-fno-vectorize /clang:-fno-slp-vectorize) # clang-cl
+    else()
+        set(MOO_NO_VECTORIZE -fno-vectorize -fno-slp-vectorize)
+    endif()
+    foreach(target Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Moo.Fixed)
+        target_compile_options(${target} PRIVATE ${MOO_NO_VECTORIZE})
+    endforeach()
+endif()
+
 if(LUAU_EXTERN_C)
     # enable extern "C" for VM (lua.h, lualib.h) and Compiler (luacode.h) to make Luau friendlier to use from non-C++ languages
     # note that we enable LUA_USE_LONGJMP=1 as well; otherwise functions like luaL_error will throw C++ exceptions, which can't be done from extern "C" functions
@@ -287,7 +303,8 @@ if(LUAU_EXTERN_C)
 endif()
 
 if(LUAU_VECTOR_DOUBLE)
-    target_compile_definitions(Luau.VM PUBLIC "LUA_VECTOR_DOUBLE=1")
+    # moo: Luau's double vector is a float vector, and moo has no floating point (docs/DESIGN.md, "Boundary")
+    message(FATAL_ERROR "LUAU_VECTOR_DOUBLE is not supported: moo has no floating point")
 endif()
 
 if(LUAU_VECTOR_FOUR_WIDE)

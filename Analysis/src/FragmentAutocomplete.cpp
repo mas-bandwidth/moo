@@ -11,7 +11,7 @@
 #include "Luau/ParseOptions.h"
 #include "Luau/Module.h"
 #include "Luau/RequireTracer.h"
-#include "Luau/TimeTrace.h"
+#include "Luau/AnalysisClock.h"
 #include "Luau/UnifierSharedState.h"
 #include "Luau/TypeFunction.h"
 #include "Luau/DataFlowGraph.h"

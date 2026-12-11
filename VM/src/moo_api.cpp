@@ -6,7 +6,6 @@
 #include "lstate.h"
 #include "moo_number.h"
 
-#include <string.h>
 
 uint64_t moo_objectseq(lua_State* L, int idx)
 {
@@ -14,25 +13,22 @@ uint64_t moo_objectseq(lua_State* L, int idx)
     return o && iscollectable(o) ? gcvalue(o)->gch.gcseq : 0;
 }
 
-int moo_fromdouble(double x, int64_t* out)
+int moo_fromdoublebits(uint64_t bits, int64_t* out)
 {
-    return moo_numfromdouble(x, out);
+    return moo_numfromdoublebits(bits, out);
 }
 
-int moo_fromfloat(float x, int64_t* out)
+int moo_fromfloatbits(uint32_t bits, int64_t* out)
 {
-    return moo_numfromfloat(x, out);
+    return moo_numfromfloatbits(bits, out);
 }
 
-double moo_todouble(int64_t n)
+uint64_t moo_todoublebits(int64_t n)
 {
-    return moo_numtodouble(n);
+    return moo_numtodoublebits(n);
 }
 
-float moo_tofloat(int64_t n)
+uint32_t moo_tofloatbits(int64_t n)
 {
-    uint32_t bits = moo_numtofloatbits(n);
-    float f;
-    memcpy(&f, &bits, sizeof(f));
-    return f;
+    return moo_numtofloatbits(n);
 }

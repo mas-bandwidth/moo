@@ -5,6 +5,7 @@
 // "Layer 3 as built", "Literals").
 
 #include "lua.h"
+#include "MooHostFloat.h"
 #include "lualib.h"
 #include "Luau/Bytecode.h"
 #include "Luau/BytecodeBuilder.h"
@@ -13,6 +14,7 @@
 #include "doctest.h"
 #include "MooHost.h"
 
+#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
@@ -306,26 +308,39 @@ TEST_CASE("BytecodeGraphRoundTripIsRaw")
     }
 }
 
-// DESIGN.md "Boundary": addConstantNumber(double), kept for the compiler's callers, converts once by the boundary rule,
-// ties to even, saturating, NaN to 0.
-TEST_CASE("BytecodeDoubleConstantsConvertByTheBoundaryRule")
+// DESIGN.md "Boundary": a host double converts once by the boundary rule (moo_fromdoublebits through
+// tests/MooHostFloat.h), ties to even, saturating, NaN to 0.
+TEST_CASE("BoundaryRuleMatchesAnIndependentOracle")
 {
     using Luau::BytecodeBuilder;
-    CHECK(BytecodeBuilder::mooNumberFromDouble(1.5) == 98304);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-1.0) == -65536);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(0.1) == 6554);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-0.0) == 0);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(137438953472.0) == (int64_t(1) << 53));
-    CHECK(BytecodeBuilder::mooNumberFromDouble(1.0 / 131072.0) == 0);        // half a unit, ties to even
-    CHECK(BytecodeBuilder::mooNumberFromDouble(3.0 / 131072.0) == 2);        // one and a half units, ties to even
-    CHECK(BytecodeBuilder::mooNumberFromDouble(1e300) == INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-1e300) == -INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(std::numeric_limits<double>::infinity()) == INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(-std::numeric_limits<double>::infinity()) == -INT64_MAX);
-    CHECK(BytecodeBuilder::mooNumberFromDouble(std::numeric_limits<double>::quiet_NaN()) == 0);
+    CHECK(hostFromDoubleValue(1.5) == 98304);
+    CHECK(hostFromDoubleValue(-1.0) == -65536);
+    CHECK(hostFromDoubleValue(0.1) == 6554);
+    CHECK(hostFromDoubleValue(-0.0) == 0);
+    CHECK(hostFromDoubleValue(137438953472.0) == (int64_t(1) << 53));
+    CHECK(hostFromDoubleValue(1.0 / 131072.0) == 0);        // half a unit, ties to even
+    CHECK(hostFromDoubleValue(3.0 / 131072.0) == 2);        // one and a half units, ties to even
+    CHECK(hostFromDoubleValue(1e300) == INT64_MAX);
+    CHECK(hostFromDoubleValue(-1e300) == -INT64_MAX);
+    CHECK(hostFromDoubleValue(std::numeric_limits<double>::infinity()) == INT64_MAX);
+    CHECK(hostFromDoubleValue(-std::numeric_limits<double>::infinity()) == -INT64_MAX);
+    CHECK(hostFromDoubleValue(std::numeric_limits<double>::quiet_NaN()) == 0);
 
-    // exactly the old load-time bridge (moo_numfromdoublevalue), so the compiler's output values are unchanged: seeded
-    // IEEE bit patterns of both signs, every exponent from the subnormals past 2^47, and the ties and edges by name
+    // against an oracle that shares no code with moo's integer decoder: the host's own floating point. d * 2^16 is exact
+    // (a power-of-two scale of a finite double), std::nearbyint rounds it to the nearest integer, ties to even (the
+    // default rounding mode), and the result is saturated into [-INT64_MAX, INT64_MAX]. Seeded IEEE bit patterns of both
+    // signs, every exponent from the subnormals past 2^47, and the ties and edges by name.
+    auto oracle = [](double d) -> int64_t
+    {
+        if (d != d)
+            return 0;
+        double r = std::nearbyint(d * 65536.0);
+        if (r >= 9223372036854775808.0) // 2^63: above INT64_MAX
+            return INT64_MAX;
+        if (r <= -9223372036854775808.0)
+            return -INT64_MAX;
+        return int64_t(r);
+    };
     std::vector<double> doubles = {0.0, -0.0, 140737488355328.0, -140737488355328.0, 140737488355327.99998474121,
         -140737488355327.99998474121, 1.0 / 131072.0, -1.0 / 131072.0, 3.0 / 131072.0, -3.0 / 131072.0, 5e-324, -5e-324};
     uint64_t state = 1000;
@@ -341,7 +356,7 @@ TEST_CASE("BytecodeDoubleConstantsConvertByTheBoundaryRule")
         doubles.push_back(d);
     }
     for (double d : doubles)
-        CHECK_MESSAGE(BytecodeBuilder::mooNumberFromDouble(d) == moo_numfromdoublevalue(d), "double " << d);
+        CHECK_MESSAGE(hostFromDoubleValue(d) == oracle(d), "double " << d);
 }
 
 // Bytecode.h "moo bytecode versions": a blob that ends after the moo version byte is refused by name, not read past.

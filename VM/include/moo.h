@@ -36,16 +36,21 @@ LUA_API uint64_t moo_objectseq(lua_State* L, int idx);
 #define MOO_NUMBER_INFINITE 2     // the input is an infinity
 #define MOO_NUMBER_OUT_OF_RANGE 3 // the input rounds to a value outside the domain
 
-// Decodes the IEEE-754 bits of x in integer arithmetic and rounds once to the nearest Q48.16 value,
-// ties to even. Negative zero gives 0; subnormals and anything below half a unit give 0. Writes *out
-// only when it returns MOO_NUMBER_OK.
-LUA_API int moo_fromdouble(double x, int64_t* out);
-LUA_API int moo_fromfloat(float x, int64_t* out);
+// The host hands over and takes back IEEE-754 bit patterns, never a C float or double: moo has no
+// floating point type or instruction anywhere in its VM, compiler or C API. A host that holds a double
+// copies its bits (memcpy) into a uint64_t, and a float into a uint32_t.
+//
+// Decodes the IEEE-754 binary64 (or binary32) bit pattern in integer arithmetic and rounds once to the
+// nearest Q48.16 value, ties to even. Negative zero gives 0; subnormals and anything below half a unit
+// give 0. Writes *out only when it returns MOO_NUMBER_OK. A binary32 decodes exactly as its widening to
+// binary64 would.
+LUA_API int moo_fromdoublebits(uint64_t bits, int64_t* out);
+LUA_API int moo_fromfloatbits(uint32_t bits, int64_t* out);
 
-// The double nearest to the number, ties to even: exact for magnitudes below 2^37.
-LUA_API double moo_todouble(int64_t n);
+// The binary64 bit pattern nearest to the number, ties to even: exact for magnitudes below 2^37.
+LUA_API uint64_t moo_todoublebits(int64_t n);
 
-// The float nearest to the number, ties to even, as the C float whose bits are the nearest
-// binary32 bit pattern (docs/DESIGN.md, "Boundary"). Every number is finite in float, so there is
-// no overflow case. buffer.writef32 and string.pack("f") encode by the same rule.
-LUA_API float moo_tofloat(int64_t n);
+// The binary32 bit pattern nearest to the number, ties to even (docs/DESIGN.md, "Boundary"). Every
+// number is finite in binary32, so there is no overflow case. buffer.writef32 and string.pack("f")
+// encode by the same rule.
+LUA_API uint32_t moo_tofloatbits(int64_t n);

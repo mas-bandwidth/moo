@@ -153,8 +153,7 @@ void hashValue(Fnv& f, const TValue* v)
         f.u64(uint64_t(nvalue(v))); // moo: every bit of the raw Q48.16 value
         break;
     case LUA_TVECTOR:
-        f.bytes(vvalue(v), sizeof(float) * LUA_VECTOR_SIZE);
-        break;
+        break; // moo: no value has the float vector's tag; only the tag is state
     case LUA_TLIGHTUSERDATA:
         break; // a host input; the suite passes none
     case LUA_TDEADKEY:

@@ -31,54 +31,49 @@ namespace Luau
 {
 namespace TimeTrace
 {
-static double getClockPeriod()
+// moo: the clock is whole nanoseconds in integer arithmetic; moo's Common, built into every host of the VM, has no
+// floating point. A tool that wants seconds as a double converts outside it (Analysis's Luau/AnalysisClock.h).
+static uint64_t scaleTicks(uint64_t ticks, uint64_t numerator, uint64_t denominator)
 {
-#if defined(_WIN32)
-    LARGE_INTEGER result = {};
-    QueryPerformanceFrequency(&result);
-    return 1.0 / double(result.QuadPart);
-#elif defined(__APPLE__)
-    mach_timebase_info_data_t result = {};
-    mach_timebase_info(&result);
-    return double(result.numer) / double(result.denom) * 1e-9;
-#elif defined(__linux__) || defined(__FreeBSD__)
-    return 1e-9;
-#else
-    return 1.0 / double(CLOCKS_PER_SEC);
-#endif
+    // ticks * numerator / denominator without overflowing the product
+    return ticks / denominator * numerator + ticks % denominator * numerator / denominator;
 }
 
-static double getClockTimestamp()
+static uint64_t getClockTimestampNanoseconds()
 {
 #if defined(_WIN32)
+    LARGE_INTEGER frequency = {};
+    QueryPerformanceFrequency(&frequency);
     LARGE_INTEGER result = {};
     QueryPerformanceCounter(&result);
-    return double(result.QuadPart);
+    return scaleTicks(uint64_t(result.QuadPart), 1000000000, uint64_t(frequency.QuadPart));
 #elif defined(__APPLE__)
-    return double(mach_absolute_time());
+    static mach_timebase_info_data_t timebase = []
+    {
+        mach_timebase_info_data_t result = {};
+        mach_timebase_info(&result);
+        return result;
+    }();
+    return scaleTicks(mach_absolute_time(), timebase.numer, timebase.denom);
 #elif defined(__linux__) || defined(__FreeBSD__)
     timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-    return now.tv_sec * 1e9 + now.tv_nsec;
+    return uint64_t(now.tv_sec) * 1000000000 + uint64_t(now.tv_nsec);
 #else
-    return double(clock());
+    return scaleTicks(uint64_t(clock()), 1000000000, uint64_t(CLOCKS_PER_SEC));
 #endif
 }
 
-double getClock()
+uint64_t getClockNanoseconds()
 {
-    static double period = getClockPeriod();
-    static double start = getClockTimestamp();
+    static uint64_t start = getClockTimestampNanoseconds();
 
-    return (getClockTimestamp() - start) * period;
+    return getClockTimestampNanoseconds() - start;
 }
 
 uint32_t getClockMicroseconds()
 {
-    static double period = getClockPeriod() * 1e6;
-    static double start = getClockTimestamp();
-
-    return uint32_t((getClockTimestamp() - start) * period);
+    return uint32_t(getClockNanoseconds() / 1000);
 }
 } // namespace TimeTrace
 } // namespace Luau

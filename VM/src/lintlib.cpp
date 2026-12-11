@@ -6,7 +6,6 @@
 #include "lobject.h"
 
 #include <climits>
-#include <cmath>
 
 #ifdef _MSC_VER
 #include <intrin.h>

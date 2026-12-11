@@ -21,8 +21,8 @@ file and line, is in [DETERMINISM.md](DETERMINISM.md). This document says what r
   assertions) raises `number overflow in '<op>'` where release saturates (`moo_num*saturates`, `luai_numnosat`, raised
   in `luaV_doarithimpl`).
 - **The C API boundary.** `lua_pushnumber`, `lua_tonumber`, `luaL_checknumber` and the rest take and return the raw value.
-  In C++ a `double`, `float` or `int` passed to `lua_pushnumber` is a compile error; hosts convert with
-  `moo_fromdouble` / `moo_todouble` / `moo_tofloat` (moo.h). Building with `-DMOO_NUMBER_PROBE` makes `lua_Number` a
+  In C++ a `double`, `float` or `int` passed to `lua_pushnumber` is a compile error; hosts convert IEEE-754 bit
+  patterns with `moo_fromdoublebits` / `moo_fromfloatbits` / `moo_todoublebits` / `moo_tofloatbits` (moo.h). Building with `-DMOO_NUMBER_PROBE` makes `lua_Number` a
   struct, so every implicit use of a number is a compile error: that is how each site was found.
 - **The compiler** folds number arithmetic with the same `moo_number.h` operations (a constant is the raw Q48.16
   value, and a folded constant is the exact value the same expression computes at run time, at every magnitude); it
@@ -33,9 +33,9 @@ file and line, is in [DETERMINISM.md](DETERMINISM.md). This document says what r
   `CompileOptions::vectorLib` / `vectorCtor` as builtins and never folds or emits a vector constant
   (`Compiler/src/Builtins.cpp`, `Compiler/src/ConstantFolding.cpp`, `Compiler/src/Compiler.cpp`). An arithmetic or
   ordering operator on a non-number constant (`"a" + 1`, `true < 2`) is left unfolded for the VM's error. A `^` that
-  saturates is never folded, in either build. A host constant set through `setCompileConstantNumber` (a `double`)
-  converts once by the boundary rule: NaN becomes 0, and infinity or out of range saturates.
-  `setCompileConstantVector` and `setCompileConstantVectord` set nothing.
+  saturates is never folded, in either build. A host constant is set through `setCompileConstantNumberRaw`
+  (`luau_set_compile_constant_numberraw`), as its raw Q48.16 value; `INT64_MIN` saturates to the domain's end. There is no
+  double form and no float vector constant (see "Zero floating point").
 - **The moo bytecode version** (`Common/include/Luau/Bytecode.h`, "moo bytecode versions"): a moo blob starts with
   `0x80 | moo version` (2; version 1, which has no expression-temporary opcodes, still loads), then the Luau version
   its format follows. A number constant is the raw Q48.16 value, 8
@@ -512,10 +512,8 @@ have relative errors, large in raw units near 2^47. Above 2^37 the oracle's own 
 than a raw unit (up to 512 raw).
 
 `fixSqrt` seeds its integer square root with the IEEE double square root and then repairs the
-result to the exact integer answer. IEEE `sqrt` is correctly rounded on every supported
-platform, so this is deterministic, and the double never leaves the function; but it is a
-double inside the VM. Layer 4 either keeps it with that argument written down, or switches to
-`fixed`'s integer-only path (`fixISqrt128High`); Glenn decides.
+result to the exact integer answer. moo's runtime is to carry no floating point at all, so the seed is replaced upstream
+in `fixed` by an integer one and arrives by moving the pin; until then it is the one exception ("Zero floating point").
 
 **`pow` and `^`:**
 
@@ -572,14 +570,17 @@ by Luau's `string.format` and stays unsupported. `%q` of a number uses `tostring
 
 - The C API's `lua_Number` becomes `fixed_t`. `lua_pushnumber`, `lua_tonumber`,
   `luaL_checknumber` and the rest keep their names and take or return `fixed_t`.
-- Host floats never enter the VM. moo adds two boundary functions with one exact rule:
-  - `moo_fromdouble(double, fixed_t*)`: decodes the IEEE bit pattern in integer arithmetic and
-    rounds to the nearest Q48.16 value, **ties to even**. Negative zero becomes zero. NaN,
-    infinity and out-of-range values return an error status; the host chooses what to do.
-    `moo_fromfloat` is the same for float.
-  - `moo_todouble(fixed_t)` and `moo_tofloat(int64_t)`: exact for magnitudes below 2^37; above
-    that, round to nearest even, in integer arithmetic.
-- The boundary rule is `moo_numtodoublebits` / `moo_numtofloatbits`; `writef32` / `writef64` and
+- Host floats never enter the VM, and moo has no floating point type: the boundary is IEEE-754 **bit patterns**, with one
+  exact rule (see "Zero floating point"):
+  - `moo_fromdoublebits(uint64_t, int64_t*)` and `moo_fromfloatbits(uint32_t, int64_t*)`: decode the bit pattern in
+    integer arithmetic (`moo_numfromieeebits`) and round to the nearest Q48.16 value, **ties to even**. Negative zero
+    becomes zero. NaN, infinity and out-of-range values return an error status; the host chooses what to do. A
+    binary32 decodes exactly as its widening to binary64 would.
+  - `moo_todoublebits(int64_t)` and `moo_tofloatbits(int64_t)`: the nearest binary64 / binary32 bit pattern, ties to
+    even, in integer arithmetic; exact for magnitudes below 2^37 (binary64).
+  - A host that holds a `double` copies its bits (`memcpy`) to a `uint64_t`. moo's own tests do exactly that, in
+    `tests/MooHostFloat.h`.
+- The boundary rule out is `moo_numtodoublebits` / `moo_numtofloatbits`; `writef32` / `writef64` and
   `string.pack` encode through it.
 - This is deliberately not `fixed`'s `fixFromDouble`, which rounds half away from zero by
   adding 0.5 in floating point and is undefined out of range. moo proposes the exact
@@ -593,9 +594,46 @@ by Luau's `string.format` and stays unsupported. `%q` of a number uses `tostring
 - A float that does not decode is a named error, never a silent value: `buffer.readf32`/`readf64`
   raise `buffer float is NaN`, `buffer float is infinite` and `buffer float out of number range`;
   `string.unpack` `f`/`d` raise `string.unpack float is NaN`, `string.unpack float is infinite`
-  and `string.unpack float out of number range`. A binary32 is widened to binary64 exactly before
-  decoding, so `f` and `d` share one rule. The buffer fastcalls give the library's bits and fall
+  and `string.unpack float out of number range`. A binary32's bits decode as its exact widening to binary64
+  would, so `f` and `d` share one rule. The buffer fastcalls give the library's bits and fall
   back to it to raise.
+
+## Zero floating point
+
+moo has **no floating point type or instruction** in the code a host builds into its program, Common, Ast, Bytecode,
+Compiler, VM and the vendored `fixed`, **with one exception until `fixed` lands its integer seed**: `fixed`'s
+`FIX_SQRT_SEED` (the last item below). Apart from that seed, an archive of those sources disassembles to no floating point
+instruction, and a host can check it with a binary gate.
+clang must be told not to vectorize (`-fno-vectorize -fno-slp-vectorize`, set in CMakeLists.txt for these targets): its
+vectorizers lower moo's integer code with floating point bit tricks, an int64 lane constant made by `movi` + `fneg.2d` or
+a sign flip by `xorpd`, exact but still floating point instructions. gcc does not. What went, and what replaced it:
+
+- **The boundary** takes bit patterns, not `double` or `float` (above). `moo_fromdouble`, `moo_fromfloat`,
+  `moo_todouble` and `moo_tofloat` are removed.
+- **Luau's float vector** is removed: its value (`Value::v`), its GC object (`LuauVector`, `lvector.cpp`), its table key
+  hashing (`hashvec`), `lua_userdatadirectfield_setvector`, the bytecode builder's vector constants and
+  `setCompileConstantVector(d)`. `LUA_TVECTOR` stays as a tag, at Luau's value-type position, so upstream merges stay
+  mechanical; no value has it. `LUA_VECTOR_DOUBLE` (CMake `LUAU_VECTOR_DOUBLE`) is refused.
+- **Clocks:** `lua_clock` and `VM/src/lperf.cpp` are removed (the CLI profiler keeps its own integer microsecond clock),
+  and so are Luau's GC metrics, which timed every step (`LUAI_GCMETRICS` is refused). `TimeTrace` is whole nanoseconds in
+  integer arithmetic (`getClockNanoseconds`); the analyzer, a tool outside the runtime, converts to seconds in
+  `Analysis/include/Luau/AnalysisClock.h`.
+- **The compiler** holds no double: `AstExprConstantNumber` has only `rawValue`; the pretty printer, the analyzer's JSON
+  encoder, `DumpCFG` and the linter format and compare raw values; the debug remarks print their percentage profit in
+  integers; `BytecodeBuilder::addConstantNumber(double)` and `mooNumberFromDouble` are removed.
+- **Containers:** libc++ computes an `std::unordered_map`'s load factor in float, inline, so the compiler's bytecode graph,
+  call inliner, `InsertionOrderedMap` and the parser's metamethod sets use `std::map` / `std::set`. Their iteration
+  order is now the same on every platform; the compiler's output did not change (the frozen determinism hashes hold).
+- **Dead double code** in built files is deleted: Luau's Schubfach double printer (`luai_num2str`), the SSE4.1 rounding
+  fastcalls, and the double helpers in `lnumutils.h` (`luai_signd`, `luai_lerpd`, the MSVC x87 path and the rest).
+- **`fixed`'s square-root seed** (`FIX_SQRT_SEED`, `fixed.h`) seeds the exact integer square root with the hardware
+  double `sqrt`. It is deterministic (the repair loops make the result exact), but it is a floating point instruction,
+  inlined into every `fixSqrt` / `fixLength` / `fixNormalize` caller. It is replaced upstream in `fixed` by an integer
+  seed and arrives here by moving the pin; until then it is the only floating point in moo's built code.
+
+What keeps a `double`: host tools outside the runtime (the analyzer, the CLI, the config reader) and the tests, which are
+hosts. `lua.h` keeps `lua_pushnumber(lua_State*, double) = delete` and its `float` twin: deleted overloads emit no code
+and make passing a host float a compile error.
 
 ## Native codegen
 

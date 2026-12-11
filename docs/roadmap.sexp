@@ -113,7 +113,7 @@
     ("analyzer" "moo" "layer-3b/analyzer")
     ("conformance" "moo" "layer-3b/conformance")))
   (:id "layer-3c" :type :roadmap :title "Every narrow fixed type first-class"
-   :text ("Layer 3c: vec2, mat3, plane, aabb and fix30 as first-class values, and every remaining fixed function on number, vec3, quat and transform, each operation fixed's own function, bit-exact against fixed's C. Approved to plan by Glenn 2026-10-27 (Virtual Go roadmap item vg-moo-fixed-types); plan: virtualgo scratch/vg-plans/moo-wide-time-plan.md.")
+   :text ("Layer 3c: vec2, mat3, plane, aabb and fix30 as first-class values, and every remaining fixed function on number, vec3, quat and transform, each operation fixed's own function, bit-exact against fixed's C.")
    :rows
    (("representation" "vec2, mat3, plane, aabb and fix30 values, and the ValueKeys model")
     ("operators" "Narrow operators and libraries on fixed's functions, with a minimal oracle")
@@ -126,7 +126,7 @@
     ("capi-analyzer" "moo" "layer-3c/capi-analyzer") ("conformance" "moo" "layer-3c/conformance")
     ("complete" "moo" "layer-3c/complete")))
   (:id "layer-3d" :type :roadmap :title "Wide world space and time"
-   :text ("Layer 3d: Q112.16 wide, wide positions, wide world transforms, wide AABBs and Q32.32 time as first-class values with literals, every operation fixed's own function, bit-exact against fixed's C. Approved to plan by Glenn 2026-10-27 (Virtual Go roadmap item vg-moo-fixed-types); plan: virtualgo scratch/vg-plans/moo-wide-time-plan.md.")
+   :text ("Layer 3d: Q112.16 wide, wide positions, wide world transforms, wide AABBs and Q32.32 time as first-class values with literals, every operation fixed's own function, bit-exact against fixed's C.")
    :rows
    (("fixed-contract" "Wide and time on fixed_t's overflow rule, wide mul and div in fixed; pins moved in moo, fixed3d and virtualgo")
     ("representation" "The five values: tags, objects, equality, keys and the ValueKeys model")
@@ -145,7 +145,7 @@
     ("libraries" "moo" "layer-3d/libraries") ("capi" "moo" "layer-3d/capi") ("analyzer" "moo" "layer-3d/analyzer")
     ("conformance" "moo" "layer-3d/conformance") ("wire" "moo" "layer-3d/wire")))
   (:id "targets-32" :type :roadmap :title "moo on 32-bit targets"
-   :text ("wasm32 first, then i686 and armv7: bit-identical results, hashes, GC step points and host allocation sizes to the 64-bit targets. Approved by Glenn 2026-10-27 (Virtual Go roadmap item vg-moo-32bit); plan: virtualgo scratch/vg-plans/moo-32bit-plan.md.")
+   :text ("wasm32 first, then i686 and armv7: bit-identical results, hashes, GC step points and host allocation sizes to the 64-bit targets.")
    :rows
    (("toolchain" "wasm32 build: pinned emsdk and node, -fwasm-exceptions, an 8 MiB stack")
     ("fixed" "fixed's suite under node, both int128 arms")

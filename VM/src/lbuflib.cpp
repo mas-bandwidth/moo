@@ -144,33 +144,28 @@ static int buffer_writelong(lua_State* L)
     return 0;
 }
 
-template<typename T, typename StorageType>
+// moo: Bits is the IEEE-754 bit pattern's storage, uint32_t for binary32 and uint64_t for binary64; no C float is read
+// or written (docs/DESIGN.md "Boundary")
+template<typename Bits>
 static int buffer_readfp(lua_State* L)
 {
     size_t len = 0;
     void* buf = luaL_checkbuffer(L, 1, &len);
     int offset = luaL_checkinteger(L, 2);
 
-    if (isoutofbounds(offset, len, sizeof(T)))
+    if (isoutofbounds(offset, len, sizeof(Bits)))
         luaL_error(L, "buffer access out of bounds");
 
-    T val;
-
+    Bits val;
+    memcpy(&val, (char*)buf + offset, sizeof(Bits));
 #if defined(LUAU_BIG_ENDIAN)
-    static_assert(sizeof(T) == sizeof(StorageType), "type size must match to reinterpret data");
-    StorageType tmp;
-    memcpy(&tmp, (char*)buf + offset, sizeof(tmp));
-    tmp = buffer_swapbe(tmp);
-
-    memcpy(&val, &tmp, sizeof(tmp));
-#else
-    memcpy(&val, (char*)buf + offset, sizeof(T));
+    val = buffer_swapbe(val);
 #endif
 
     // moo: the boundary rule (docs/DESIGN.md "Boundary"): the IEEE bits decoded to the nearest Q48.16, ties to even;
     // a NaN, infinity or out-of-range value is a named error
     int64_t out = 0;
-    int status = moo_numfromdouble(double(val), &out);
+    int status = sizeof(Bits) == sizeof(uint32_t) ? moo_numfromfloatbits(uint32_t(val), &out) : moo_numfromdoublebits(uint64_t(val), &out);
     if (status == MOO_NUMBER_NAN)
         luaL_error(L, "buffer float is NaN");
     if (status == MOO_NUMBER_INFINITE)
@@ -181,7 +176,7 @@ static int buffer_readfp(lua_State* L)
     return 1;
 }
 
-template<typename T, typename StorageType>
+template<typename Bits>
 static int buffer_writefp(lua_State* L)
 {
     size_t len = 0;
@@ -189,26 +184,15 @@ static int buffer_writefp(lua_State* L)
     int offset = luaL_checkinteger(L, 2);
     fixed_t raw = luaL_checknumber(L, 3);
 
-    if (isoutofbounds(offset, len, sizeof(T)))
+    if (isoutofbounds(offset, len, sizeof(Bits)))
         luaL_error(L, "buffer access out of bounds");
 
     // moo: the boundary rule (docs/DESIGN.md "Boundary"): the nearest IEEE bits, ties to even, in integer arithmetic
-    StorageType val;
-    if (sizeof(T) == sizeof(float))
-        val = StorageType(moo_numtofloatbits(raw));
-    else
-        val = StorageType(moo_numtodoublebits(raw));
-
+    Bits val = sizeof(Bits) == sizeof(uint32_t) ? Bits(moo_numtofloatbits(raw)) : Bits(moo_numtodoublebits(raw));
 #if defined(LUAU_BIG_ENDIAN)
-    static_assert(sizeof(T) == sizeof(StorageType), "type size must match to reinterpret data");
-    StorageType tmp;
-    memcpy(&tmp, &val, sizeof(tmp));
-    tmp = buffer_swapbe(tmp);
-
-    memcpy((char*)buf + offset, &tmp, sizeof(tmp));
-#else
-    memcpy((char*)buf + offset, &val, sizeof(T));
+    val = buffer_swapbe(val);
 #endif
+    memcpy((char*)buf + offset, &val, sizeof(Bits));
 
     return 0;
 }
@@ -398,16 +382,16 @@ static const luaL_Reg bufferlib[] = {
     {"readu16", buffer_readinteger<uint16_t>},
     {"readi32", buffer_readinteger<int32_t>},
     {"readu32", buffer_readinteger<uint32_t>},
-    {"readf32", buffer_readfp<float, uint32_t>},
-    {"readf64", buffer_readfp<double, uint64_t>},
+    {"readf32", buffer_readfp<uint32_t>},
+    {"readf64", buffer_readfp<uint64_t>},
     {"writei8", buffer_writeinteger<int8_t>},
     {"writeu8", buffer_writeinteger<uint8_t>},
     {"writei16", buffer_writeinteger<int16_t>},
     {"writeu16", buffer_writeinteger<uint16_t>},
     {"writei32", buffer_writeinteger<int32_t>},
     {"writeu32", buffer_writeinteger<uint32_t>},
-    {"writef32", buffer_writefp<float, uint32_t>},
-    {"writef64", buffer_writefp<double, uint64_t>},
+    {"writef32", buffer_writefp<uint32_t>},
+    {"writef64", buffer_writefp<uint64_t>},
     {"readstring", buffer_readstring},
     {"writestring", buffer_writestring},
     {"len", buffer_len},
@@ -430,16 +414,16 @@ static const luaL_Reg bufferlib_NOINTEGER[] = {
     {"readu16", buffer_readinteger<uint16_t>},
     {"readi32", buffer_readinteger<int32_t>},
     {"readu32", buffer_readinteger<uint32_t>},
-    {"readf32", buffer_readfp<float, uint32_t>},
-    {"readf64", buffer_readfp<double, uint64_t>},
+    {"readf32", buffer_readfp<uint32_t>},
+    {"readf64", buffer_readfp<uint64_t>},
     {"writei8", buffer_writeinteger<int8_t>},
     {"writeu8", buffer_writeinteger<uint8_t>},
     {"writei16", buffer_writeinteger<int16_t>},
     {"writeu16", buffer_writeinteger<uint16_t>},
     {"writei32", buffer_writeinteger<int32_t>},
     {"writeu32", buffer_writeinteger<uint32_t>},
-    {"writef32", buffer_writefp<float, uint32_t>},
-    {"writef64", buffer_writefp<double, uint64_t>},
+    {"writef32", buffer_writefp<uint32_t>},
+    {"writef64", buffer_writefp<uint64_t>},
     {"readstring", buffer_readstring},
     {"writestring", buffer_writestring},
     {"len", buffer_len},

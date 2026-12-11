@@ -291,9 +291,15 @@ void serializeCompileStats(FILE* fp, const CompileStats& stats)
 #undef WRITE_PAIR
 #undef WRITE_PAIR_STRING
 
+// moo: the clock is integer nanoseconds (Luau/TimeTrace.h); this tool reports seconds
+static double getClockSeconds()
+{
+    return double(Luau::TimeTrace::getClockNanoseconds()) * 1e-9;
+}
+
 static double recordDeltaTime(double& timer)
 {
-    double now = Luau::TimeTrace::getClock();
+    double now = getClockSeconds();
     double delta = now - timer;
     timer = now;
     return delta;
@@ -307,7 +313,7 @@ static bool compileFile(
     bool dumpConstants
 )
 {
-    double currts = Luau::TimeTrace::getClock();
+    double currts = getClockSeconds();
 
     std::optional<std::string> source = readFile(name);
     if (!source)

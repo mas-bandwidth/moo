@@ -1,6 +1,7 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 
 #include "Luau/Compiler.h"
+#include "MooHostFloat.h"
 
 #include "ScopedFlags.h"
 #include "lua.h"
@@ -28,8 +29,8 @@ struct Vec2
 
 static int lua_createVec2(lua_State* L)
 {
-    double x = moo_todouble(luaL_checknumber(L, 1));
-    double y = moo_todouble(luaL_checknumber(L, 2));
+    double x = hostToDouble(luaL_checknumber(L, 1));
+    double y = hostToDouble(luaL_checknumber(L, 2));
     Vec2* p = static_cast<Vec2*>(lua_newuserdatatagged(L, sizeof(Vec2), kTagVec2));
     p->x = x;
     p->y = y;
@@ -84,7 +85,7 @@ TEST_CASE("handler_setnumber_result")
     REQUIRE(status == LUA_OK);
 
     REQUIRE(lua_isnumber(L, -1));
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 3.5);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 3.5);
 }
 
 TEST_CASE("handler_setboolean_result")
@@ -155,7 +156,7 @@ TEST_CASE("repeated_access_handler_called_every_iteration")
     )");
     REQUIRE(status == LUA_OK);
     REQUIRE(lua_isnumber(L, -1));
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 35);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 35);
 
     CHECK(handlerHitCount == 5);
 }
@@ -208,8 +209,8 @@ TEST_CASE("unregistered_tag_falls_through_to_index_metamethod")
     REQUIRE(status == LUA_OK);
     REQUIRE(lua_gettop(L) == 2);
 
-    CHECK(moo_todouble(lua_tonumber(L, -2)) == 1);  // direct dispatch worked
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == -1); // kTagOther has no dispatch table, fell back to __index
+    CHECK(hostToDouble(lua_tonumber(L, -2)) == 1);  // direct dispatch worked
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == -1); // kTagOther has no dispatch table, fell back to __index
 
     CHECK(handlerHitCount == 1); // handler was only hit for the Vec2
 }
@@ -248,8 +249,8 @@ TEST_CASE("multiple_fields_same_type_dispatch_independently")
     REQUIRE(status == LUA_OK);
     REQUIRE(lua_gettop(L) == 2);
 
-    CHECK(moo_todouble(lua_tonumber(L, -2)) == 1.5);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 2.5);
+    CHECK(hostToDouble(lua_tonumber(L, -2)) == 1.5);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 2.5);
 }
 
 TEST_CASE("same_field_name_different_tags_dispatch_independently")
@@ -292,8 +293,8 @@ TEST_CASE("same_field_name_different_tags_dispatch_independently")
     REQUIRE(status == LUA_OK);
     REQUIRE(lua_gettop(L) == 2);
 
-    CHECK(moo_todouble(lua_tonumber(L, -2)) == 3);
-    CHECK(moo_todouble(lua_tonumber(L, -1)) == 999);
+    CHECK(hostToDouble(lua_tonumber(L, -2)) == 3);
+    CHECK(hostToDouble(lua_tonumber(L, -1)) == 999);
     CHECK(handlerHitCount == 2);
 }
 

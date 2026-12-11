@@ -359,7 +359,7 @@ struct TimingListener : doctest::IReporter
     void report_query(const doctest::QueryData&) override {}
     void test_run_start() override
     {
-        runStartTime = Luau::TimeTrace::getClock();
+        runStartTime = double(Luau::TimeTrace::getClockNanoseconds()) * 1e-9;
     }
 
     void test_run_end(const doctest::TestRunStats& ts) override
@@ -367,7 +367,7 @@ struct TimingListener : doctest::IReporter
         if (!timingEnabled)
             return;
 
-        double totalTime = Luau::TimeTrace::getClock() - runStartTime;
+        double totalTime = double(Luau::TimeTrace::getClockNanoseconds()) * 1e-9 - runStartTime;
         printf("Total time: %.3fs\n", totalTime);
 
         std::vector<std::pair<std::string, double>> suitesSorted(suiteTimes.begin(), suiteTimes.end());

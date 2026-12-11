@@ -9,7 +9,6 @@
 
 #include "fixed/fixed_math.h"
 
-#include <math.h>
 #include <cstdint>
 
 // moo: a number is Q48.16 (moo_number.h). Division, floor division and remainder by zero raise "division by
@@ -82,64 +81,6 @@ inline const char* moo_numpowerror(int status)
 #define luai_numle(a, b) ((a) <= (b))
 #define luai_inteq(a, b) ((a) == (b))
 
-inline bool luai_veceq(const float* a, const float* b)
-{
-#if LUA_VECTOR_SIZE == 4
-    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
-#else
-    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
-#endif
-}
-
-inline bool luai_veceq(const double* a, const double* b)
-{
-#if LUA_VECTOR_SIZE == 4
-    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
-#else
-    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
-#endif
-}
-
-inline bool luai_vecisnan(const float* a)
-{
-#if LUA_VECTOR_SIZE == 4
-    return a[0] != a[0] || a[1] != a[1] || a[2] != a[2] || a[3] != a[3];
-#else
-    return a[0] != a[0] || a[1] != a[1] || a[2] != a[2];
-#endif
-}
-
-inline bool luai_vecisnan(const double* a)
-{
-#if LUA_VECTOR_SIZE == 4
-    return a[0] != a[0] || a[1] != a[1] || a[2] != a[2] || a[3] != a[3];
-#else
-    return a[0] != a[0] || a[1] != a[1] || a[2] != a[2];
-#endif
-}
-
-inline float luai_signf(float v)
-{
-    return v > 0.0f ? 1.0f : v < 0.0f ? -1.0f : 0.0f;
-}
-
-inline double luai_signd(double v)
-{
-    return v > 0.0 ? 1.0 : v < 0.0 ? -1.0 : 0.0;
-}
-
-inline float luai_clampf(float v, float min, float max)
-{
-    float r = v < min ? min : v;
-    return r > max ? max : r;
-}
-
-inline double luai_clampd(double v, double min, double max)
-{
-    double r = v < min ? min : v;
-    return r > max ? max : r;
-}
-
 inline fixed_t luai_nummod(fixed_t a, fixed_t b)
 {
     return moo_nummod(a, b);
@@ -150,63 +91,19 @@ inline fixed_t luai_numidiv(fixed_t a, fixed_t b)
     return moo_numidiv(a, b);
 }
 
-LUAU_FASTMATH_BEGIN
-inline double luai_nummod(double a, double b)
-{
-    return a - floor(a / b) * b;
-}
-LUAU_FASTMATH_END
-
-LUAU_FASTMATH_BEGIN
-inline double luai_numidiv(double a, double b)
-{
-    return floor(a / b);
-}
-LUAU_FASTMATH_END
-
-inline float luai_lerpf(float a, float b, float t)
-{
-    return (t == 1.0f) ? b : a + (b - a) * t;
-}
-
-inline double luai_lerpd(double a, double b, double t)
-{
-    return (t == 1.0) ? b : a + (b - a) * t;
-}
-
 // moo: integer-valued check, and toward zero clamped to the int range (docs/DESIGN.md "Exact integers")
 #define luai_numisint(d) moo_numisinteger(d)
 #define luai_num2int(i, d) ((i) = (int)moo_numclampint(moo_numtrunc(d)))
 
 #define luai_num2long(i, d) ((i) = moo_numtrunc(d))
 
-// moo: only lveclib.cpp, which is not built into the VM, uses the double helpers
-#define luai_fabs fabs
-#define luai_sqrt sqrt
-#define luai_floor floor
-#define luai_ceil ceil
-#define luai_sign luai_signd
-#define luai_clamp luai_clampd
-#define luai_lerp luai_lerpd
-
-// On MSVC in 32-bit, double to unsigned cast compiles into a call to __dtoui3, so we invoke x87->int64 conversion path manually
-#if defined(_MSC_VER) && defined(_M_IX86)
-#define luai_num2unsigned(i, n) \
-    { \
-        __int64 l; \
-        __asm { __asm fld n __asm fistp l} \
-        ; \
-        i = (unsigned int)l; \
-    }
-#else
-// moo: the integer part, toward zero, modulo 2^32: defined for every number
+// moo: the integer part, toward zero, modulo 2^32: defined for every number. Luau's double helpers (luai_fabs,
+// luai_signd, luai_clampd, luai_lerpd and the rest) and its MSVC x87 conversion are removed with every double.
 #define luai_num2unsigned(i, n) ((i) = (unsigned)(uint64_t)moo_numtrunc(n))
-#endif
 
 #define LUAI_MAXNUM2STR 48
 #define LUAI_MAXINT2STR 30
 
-LUAI_FUNC char* luai_num2str(char* buf, double n);
 // moo: the shortest decimal that reads back to exactly the number (moo_format.h)
 inline char* luai_fixed2str(char* buf, fixed_t n)
 {
@@ -214,5 +111,5 @@ inline char* luai_fixed2str(char* buf, fixed_t n)
 }
 LUAI_FUNC char* luai_int2str(char* buf, int64_t n);
 
-#define luai_str2num(s, p) strtod((s), (p))
+// moo: no luai_str2num (strtod): a string converts by moo_numparse (moo_parse.h)
 #define luai_str2long(s, p, base) strtoll((s), (p), base)

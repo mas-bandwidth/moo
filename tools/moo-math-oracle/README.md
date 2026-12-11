@@ -40,13 +40,13 @@ payload bytes, then the file's size and hash.
 
 ## The ideal
 
-`ideal = moo_numfromdouble(cr_f(x))`, where `x` is the input raw value divided by 2^16 (exact: see the samples) and
+`ideal = moo_numfromdoublebits(bits(cr_f(x)))`, where `x` is the input raw value divided by 2^16 (exact: see the samples) and
 `cr_f` is CORE-MATH's `cr_sin`, `cr_cos`, `cr_tan`, `cr_asin`, `cr_acos`, `cr_atan`, `cr_atan2`, `cr_exp`, `cr_log`,
 `cr_log10`, `cr_log2`, `cr_sinh`, `cr_cosh`, `cr_tanh` or `cr_pow`. CORE-MATH has no `sqrt`, because IEEE 754
 requires `sqrt` itself to be correctly rounded; the generator uses the C library's `sqrt`, built with `-fno-builtin`
 and `-fno-fast-math`.
 
-- The conversion is `mooOracleFromDouble` in `gen.c`, a copy of `moo_numfromdouble` (Common/include/moo_number.h):
+- The conversion is `mooOracleFromDouble` in `gen.c`, a copy of moo's boundary rule (`moo_numfromieeebits` in Common/include/moo_number.h, which takes the double's bits):
   the IEEE bits are decoded in integer arithmetic and rounded once, ties to even.
 - A result beyond the range saturates to `INT64_MAX` or `-INT64_MAX` raw (docs/DESIGN.md, "Overflow").
 - A NaN result stops the generator: it means a sample left the function's domain.

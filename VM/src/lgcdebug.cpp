@@ -202,9 +202,6 @@ static void validateobj(global_State* g, GCObject* o)
         validatestack(g, gco2th(o));
         break;
 
-    case LUA_TVECTOR:
-        break;
-
     // moo: vec3, quat and transform are leaves (docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 6), and so
     // are the layer 3c narrow types (docs/DESIGN.md "Layer 3c as built")
     case LUA_TVEC3:
@@ -689,9 +686,6 @@ static void dumpobj(FILE* f, GCObject* o)
     case LUA_TTHREAD:
         return dumpthread(f, gco2th(o));
 
-    case LUA_TVECTOR:
-        return; // vector data is outlined, but is a constant cost of a vector
-
     // moo: vec3, quat and transform are fixed-size leaves (docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 6),
     // and so are the layer 3c narrow types (docs/DESIGN.md "Layer 3c as built")
     case LUA_TVEC3:
@@ -1133,9 +1127,6 @@ static void enumobj(EnumContext* ctx, GCObject* o)
 
     case LUA_TTHREAD:
         return enumthread(ctx, gco2th(o));
-
-    case LUA_TVECTOR:
-        return enumnode(ctx, o, sizeof(LuauVector), NULL);
 
     // moo: vec3, quat and transform are fixed-size leaves (docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 6)
     case LUA_TVEC3:

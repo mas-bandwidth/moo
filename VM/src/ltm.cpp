@@ -25,9 +25,7 @@ const char* const luaT_typenames[] = {
     "number",
     "integer",
 
-#if LUA_VECTOR_DOUBLE == 0
     "vector",
-#endif
 
     "string",
 
@@ -38,10 +36,6 @@ const char* const luaT_typenames[] = {
     "buffer",
     "class",
     "object",
-
-#if LUA_VECTOR_DOUBLE == 1
-    "vector",
-#endif
 
     "vec3", // moo: LUA_TVEC3's name (docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 1)
     "quat", // moo: LUA_TQUAT's name (docs/history/layer3b/moo-v2-l3b-quat-object.md, decision 1)

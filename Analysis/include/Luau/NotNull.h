@@ -101,4 +101,15 @@ struct hash<Luau::NotNull<T>>
     }
 };
 
+// moo: an order for std::map (Luau/InsertionOrderedMap.h keys its index by order, not by hash); the implicit conversion
+// to T* alone makes `<` ambiguous
+template<typename T>
+struct less<Luau::NotNull<T>>
+{
+    bool operator()(const Luau::NotNull<T>& a, const Luau::NotNull<T>& b) const
+    {
+        return std::less<T*>()(a.get(), b.get());
+    }
+};
+
 } // namespace std

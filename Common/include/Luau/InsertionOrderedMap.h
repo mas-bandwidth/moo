@@ -3,7 +3,7 @@
 
 #include "Luau/Common.h"
 
-#include <unordered_map>
+#include <map>
 #include <vector>
 #include <type_traits>
 #include <iterator>
@@ -141,7 +141,8 @@ public:
 
 private:
     vec pairs;
-    std::unordered_map<K, size_t> indices;
+    // moo: ordered, so no std::unordered_map: libc++ computes its load factor in float, inline
+    std::map<K, size_t> indices;
 };
 
 } // namespace Luau

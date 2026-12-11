@@ -98,7 +98,7 @@ Layer 3b: vec3, quat and transform as first-class fixed-point value types in the
 
 ## Every narrow fixed type first-class
 
-Layer 3c: vec2, mat3, plane, aabb and fix30 as first-class values, and every remaining fixed function on number, vec3, quat and transform, each operation fixed's own function, bit-exact against fixed's C. Approved to plan by Glenn 2026-10-27 (Virtual Go roadmap item vg-moo-fixed-types); plan: virtualgo scratch/vg-plans/moo-wide-time-plan.md.
+Layer 3c: vec2, mat3, plane, aabb and fix30 as first-class values, and every remaining fixed function on number, vec3, quat and transform, each operation fixed's own function, bit-exact against fixed's C.
 
 <!-- nova-work:layer-3c:start -->
 
@@ -117,7 +117,7 @@ Layer 3c: vec2, mat3, plane, aabb and fix30 as first-class values, and every rem
 
 ## Wide world space and time
 
-Layer 3d: Q112.16 wide, wide positions, wide world transforms, wide AABBs and Q32.32 time as first-class values with literals, every operation fixed's own function, bit-exact against fixed's C. Approved to plan by Glenn 2026-10-27 (Virtual Go roadmap item vg-moo-fixed-types); plan: virtualgo scratch/vg-plans/moo-wide-time-plan.md.
+Layer 3d: Q112.16 wide, wide positions, wide world transforms, wide AABBs and Q32.32 time as first-class values with literals, every operation fixed's own function, bit-exact against fixed's C.
 
 <!-- nova-work:layer-3d:start -->
 
@@ -141,7 +141,7 @@ Layer 3d: Q112.16 wide, wide positions, wide world transforms, wide AABBs and Q3
 
 ## moo on 32-bit targets
 
-wasm32 first, then i686 and armv7: bit-identical results, hashes, GC step points and host allocation sizes to the 64-bit targets. Approved by Glenn 2026-10-27 (Virtual Go roadmap item vg-moo-32bit); plan: virtualgo scratch/vg-plans/moo-32bit-plan.md.
+wasm32 first, then i686 and armv7: bit-identical results, hashes, GC step points and host allocation sizes to the 64-bit targets.
 
 <!-- nova-work:targets-32:start -->
 

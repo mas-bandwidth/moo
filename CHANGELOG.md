@@ -1,5 +1,34 @@
 # moo changelog
 
+## Unreleased
+
+Zero floating point (docs/DESIGN.md, "Zero floating point"). Breaking C API changes:
+
+- the boundary takes IEEE-754 bit patterns: `moo_fromdoublebits`, `moo_fromfloatbits`, `moo_todoublebits` and
+  `moo_tofloatbits` replace `moo_fromdouble`, `moo_fromfloat`, `moo_todouble` and `moo_tofloat`;
+- `lua_clock` is removed, with `VM/src/lperf.cpp` and Luau's GC metrics;
+- the float vector is removed: `lua_userdatadirectfield_setvector`, `luau_set_compile_constant_vector(d)` and
+  `setCompileConstantVector(d)`; `LUAU_VECTOR_DOUBLE` is a configure error;
+- `luau_set_compile_constant_number(double)` and `setCompileConstantNumber(double)` become
+  `luau_set_compile_constant_numberraw(int64_t)` and `setCompileConstantNumberRaw(int64_t)`;
+- `AstExprConstantNumber` holds only `rawValue`; `BytecodeBuilder::addConstantNumber(double)` and
+  `mooNumberFromDouble` are removed;
+- `Luau::TimeTrace::getClock()` (double seconds) is `getClockNanoseconds()`; the analyzer's double clock is in
+  `Analysis/include/Luau/AnalysisClock.h`.
+
+Text a tool sees changes where it printed a double; each now prints moo's shortest decimal that reads back to the raw
+value (`moo_format.h`):
+
+- the pretty printer spells a number node by that formatter (`8.2`, not `8.1999999999999993`; `1e-5` prints as `0.00002`,
+  `2.5e-5` as `0.00003`), and never writes `1e500` or `0/0`, since a number has no infinity or NaN;
+- the analyzer's AST JSON encoder writes `"value"` by the same formatter: `8.2`, not `8.1999999999999993`, and never
+  `Infinity`, `-Infinity` or `NaN`;
+- the linter's "For loop ends at %s instead of %s" message prints both numbers by the same formatter (it was `%g`; for
+  short values the text is the same, for long ones it is exact where `%g` rounded to six digits);
+- `DumpCFG` prints a number constant by the same formatter (it used `std::to_string`, so `1.5` was `1.500000`).
+
+The compiler's output is unchanged. `fixed`'s `FIX_SQRT_SEED` remains until fixed's integer seed is vendored.
+
 ## v1.4.0 — 2026-11-27
 
 Cut from 9b6b3084f655fd546e13cfca4ffad5f74c2e66b9. 12 pull requests since v1.3.0.

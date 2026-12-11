@@ -265,10 +265,6 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
         g->lastprotoid = 1;
         g->randomseed = MOO_DEFAULT_RANDOM_SEED;
 
-#ifdef LUAI_GCMETRICS
-        g->gcmetrics = GCMetrics();
-#endif
-
         if (luaD_rawrunprotected(L, f_luaopen, nullptr) != 0)
         {
             // memory allocation error: free partial state
@@ -390,9 +386,6 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
         g->builtinPcall = NULL;
         g->builtinXpcall = NULL;
 
-#ifdef LUAI_GCMETRICS
-        g->gcmetrics = GCMetrics();
-#endif
 
         if (luaD_rawrunprotected(L, f_luaopen, NULL) != 0)
         {

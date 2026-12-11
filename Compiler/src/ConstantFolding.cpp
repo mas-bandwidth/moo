@@ -10,7 +10,6 @@
 #include "moo_pow.h"
 
 #include <vector>
-#include <math.h>
 
 LUAU_FASTFLAG(LuauIntegerType2)
 LUAU_FASTFLAG(LuauExperimentalIfLocalSyntax)

@@ -39,24 +39,14 @@ void luau_set_compile_constant_boolean(lua_CompileConstant* constant, int b)
     Luau::setCompileConstantBoolean(constant, b != 0);
 }
 
-void luau_set_compile_constant_number(lua_CompileConstant* constant, double n)
+void luau_set_compile_constant_numberraw(lua_CompileConstant* constant, int64_t raw)
 {
-    Luau::setCompileConstantNumber(constant, n);
+    Luau::setCompileConstantNumberRaw(constant, raw);
 }
 
 void luau_set_compile_constant_integer64(lua_CompileConstant* constant, int64_t l)
 {
     Luau::setCompileConstantInteger64(constant, l);
-}
-
-void luau_set_compile_constant_vector(lua_CompileConstant* constant, float x, float y, float z, float w)
-{
-    Luau::setCompileConstantVector(constant, x, y, z, w);
-}
-
-void luau_set_compile_constant_vectord(lua_CompileConstant* constant, double x, double y, double z, double w)
-{
-    Luau::setCompileConstantVectord(constant, x, y, z, w);
 }
 
 void luau_set_compile_constant_string(lua_CompileConstant* constant, const char* s, size_t l)

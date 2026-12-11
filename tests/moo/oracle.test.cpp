@@ -4,6 +4,7 @@
 // bit for bit against fixed's C (tests/moo/moo_oracle_fixed.c; docs/DESIGN.md "Conformance (layer 3)").
 
 #include "lua.h"
+#include "MooHostFloat.h"
 #include "lualib.h"
 #include "moo_number.h"
 #include "Luau/BytecodeBuilder.h"
@@ -899,7 +900,7 @@ TEST_CASE("OracleLiteralsAndGenerator")
 //   literals and folded constants beyond 2^37 (moo-l3-ast-raw-literals): a decimal literal is read as the exact
 //     rational and rounded once, ties to even (DESIGN.md "Literals"), and the folded constant is exact at every
 //     magnitude (DESIGN.md "The compiler"), so operands beyond 2^37 (2^53 raw) fold and run to the oracle's bits;
-//   the boundary (DESIGN.md "Boundary"): moo_fromdouble/moo_fromfloat/moo_tofloat/moo_todouble against an
+//   the boundary (DESIGN.md "Boundary"): hostFromDouble/hostFromFloat/hostToFloat/hostToDouble against an
 //     independent exact-rational reference here (IEEE bits decoded in integer arithmetic, ties to even);
 //   float bytes (DETERMINISM.md 18): buffer.writef32/f64 and string.pack 'f'/'d' store the boundary rule's bits;
 //   the integer-argument rule (DESIGN.md "Exact integers"): a fraction is refused by name, an integer value works.
@@ -1273,48 +1274,48 @@ TEST_CASE("OracleLiteralsBeyondTwoPowThirtySeven")
 }
 
 // DESIGN.md "Boundary": the C API boundary functions against the independent exact-rational reference above.
-// moo_fromdouble/moo_fromfloat decode the IEEE bits and round once, ties to even, returning the status first; the
-// moo_todouble/moo_tofloat encode to the nearest bit pattern, ties to even.
+// hostFromDouble/hostFromFloat decode the IEEE bits and round once, ties to even, returning the status first; the
+// hostToDouble/hostToFloat encode to the nearest bit pattern, ties to even.
 TEST_CASE("OracleBoundaryFunctions")
 {
     uint64_t n = oracleN();
 
-    // encode: moo_todouble / moo_tofloat bits equal the reference
+    // encode: hostToDouble / hostToFloat bits equal the reference
     for (uint64_t i = 0; i < n; ++i)
     {
         int64_t raw = int64_t(rnd());
-        double d = moo_todouble(raw);
+        double d = hostToDouble(raw);
         uint64_t dbits;
         memcpy(&dbits, &d, sizeof(dbits));
         CHECK(dbits == refToDoubleBits(raw));
-        float f = moo_tofloat(raw);
+        float f = hostToFloat(raw);
         uint32_t fbits;
         memcpy(&fbits, &f, sizeof(fbits));
         CHECK(fbits == refToFloatBits(raw));
     }
 
-    // decode: moo_fromdouble over random doubles, including subnormals, NaN, infinity and out of range
+    // decode: hostFromDouble over random doubles, including subnormals, NaN, infinity and out of range
     for (uint64_t i = 0; i < n; ++i)
     {
         uint64_t dbits = rnd();
         double d;
         memcpy(&d, &dbits, sizeof(d));
         int64_t out = 0, ref = 0;
-        int status = moo_fromdouble(d, &out);
+        int status = hostFromDouble(d, &out);
         int rstatus = refFromDouble(d, &ref);
         CHECK(status == rstatus);
         if (status == MOO_NUMBER_OK)
             CHECK(out == ref);
     }
 
-    // decode: moo_fromfloat over random floats
+    // decode: hostFromFloat over random floats
     for (uint64_t i = 0; i < n; ++i)
     {
         uint32_t fbits = uint32_t(rnd());
         float f;
         memcpy(&f, &fbits, sizeof(f));
         int64_t out = 0, ref = 0;
-        int status = moo_fromfloat(f, &out);
+        int status = hostFromFloat(f, &out);
         int rstatus = refFromFloat(f, &ref);
         CHECK(status == rstatus);
         if (status == MOO_NUMBER_OK)
@@ -1329,7 +1330,7 @@ TEST_CASE("OracleBoundaryFunctions")
         double d;
         memcpy(&d, &bits, sizeof(d));
         int64_t out = 0, ref = 0;
-        REQUIRE(moo_fromdouble(d, &out) == MOO_NUMBER_OK);
+        REQUIRE(hostFromDouble(d, &out) == MOO_NUMBER_OK);
         REQUIRE(refFromDouble(d, &ref) == MOO_NUMBER_OK);
         CHECK(out == ref);
     }

@@ -5,7 +5,7 @@
 
 do
     -- moo: the out-of-VM boundary to float (docs/DESIGN.md, "Boundary"). The encode itself is host-side
-    -- (moo_tofloat / moo_numtofloatbits, tested in tests/moo/boundary.test.cpp); what a script
+    -- (moo_tofloatbits / moo_numtofloatbits, tested in tests/moo/boundary.test.cpp); what a script
     -- can observe is the number model it builds on: Q48.16 fixed point, whose smallest step is 2^-16, so
     -- 1 + 2^-16 is the first value after 1 and 2^-16 is the least nonzero value.
     local step = moo_test.fromraw("1")

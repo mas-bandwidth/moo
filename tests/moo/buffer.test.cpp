@@ -4,6 +4,7 @@
 // between IEEE bits and Q48.16 by the boundary rule (docs/DESIGN.md "Boundary"; DETERMINISM.md 18).
 
 #include "lua.h"
+#include "MooHostFloat.h"
 #include "lualib.h"
 #include "doctest.h"
 #include "MooHost.h"
@@ -111,7 +112,7 @@ TEST_CASE("PackFloatsNativeRoundTrip")
 
 // buffer.readf32 / readf64 / writef32 / writef64 by the exact boundary rule (docs/DESIGN.md, "Layer 3 as
 // built": the buffer float TEMPORARY bridge is gone; docs/DETERMINISM.md, 18). Reads decode the stored IEEE
-// bits to Q48.16 with moo_numfromdouble (the one boundary rule, ties to even) and raise a named error on NaN,
+// bits to Q48.16 with hostFromDouble (the one boundary rule, ties to even) and raise a named error on NaN,
 // infinity or out-of-range; writes store moo_numtofloatbits / moo_numtodoublebits.
 //
 

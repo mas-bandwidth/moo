@@ -15,7 +15,8 @@ namespace Luau
 {
 namespace TimeTrace
 {
-double getClock();
+// moo: whole nanoseconds since the first call, from a monotonic clock, in integer arithmetic (no double getClock)
+uint64_t getClockNanoseconds();
 uint32_t getClockMicroseconds();
 } // namespace TimeTrace
 } // namespace Luau
