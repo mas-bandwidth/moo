@@ -16,6 +16,17 @@ Zero floating point (docs/DESIGN.md, "Zero floating point"). Breaking C API chan
 - `Luau::TimeTrace::getClock()` (double seconds) is `getClockNanoseconds()`; the analyzer's double clock is in
   `Analysis/include/Luau/AnalysisClock.h`.
 
+Text a tool sees changes where it printed a double; each now prints moo's shortest decimal that reads back to the raw
+value (`moo_format.h`):
+
+- the pretty printer spells a number node by that formatter (`8.2`, not `8.1999999999999993`; `1e-5` prints as `0.00002`,
+  `2.5e-5` as `0.00003`), and never writes `1e500` or `0/0`, since a number has no infinity or NaN;
+- the analyzer's AST JSON encoder writes `"value"` by the same formatter: `8.2`, not `8.1999999999999993`, and never
+  `Infinity`, `-Infinity` or `NaN`;
+- the linter's "For loop ends at %s instead of %s" message prints both numbers by the same formatter (it was `%g`; for
+  short values the text is the same, for long ones it is exact where `%g` rounded to six digits);
+- `DumpCFG` prints a number constant by the same formatter (it used `std::to_string`, so `1.5` was `1.500000`).
+
 The compiler's output is unchanged. `fixed`'s `FIX_SQRT_SEED` remains until fixed's integer seed is vendored.
 
 ## v1.4.0 — 2026-11-27

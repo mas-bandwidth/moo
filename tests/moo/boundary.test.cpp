@@ -439,14 +439,15 @@ TEST_CASE("BoundaryBitsRoundTrip")
         REQUIRE_EQ(back, raw24);
     }
 
-    // the ends of the domain go out to the nearest double and come back saturated into range or exact
+    // the ends of the domain round out to +-2^47 as doubles, which is outside the domain, so they come back as
+    // MOO_NUMBER_OUT_OF_RANGE (the host decides; hostFromDoubleValue saturates)
     int64_t back = 0;
     CHECK_EQ(moo_fromdoublebits(moo_todoublebits(MOO_NUMBER_MAX), &back), MOO_NUMBER_OUT_OF_RANGE); // rounds up to 2^47
     CHECK_EQ(moo_fromdoublebits(moo_todoublebits(MOO_NUMBER_MIN), &back), MOO_NUMBER_OUT_OF_RANGE);
 }
 
 // The same bits on every platform: the status and raw value of a fixed, seeded stream of patterns hash to one constant.
-// CI runs this on Linux (gcc, clang), macOS (arm64), Windows (MSVC, clang-cl) and wasm32.
+// moo's CI runs it on Linux (gcc and clang), macOS arm64, Windows (MSVC) and wasm32; the nightly adds clang-cl.
 TEST_CASE("BoundaryBitsDeterminismHash")
 {
     uint64_t hash = 0xCBF29CE484222325ull;

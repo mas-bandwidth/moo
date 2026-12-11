@@ -8,6 +8,7 @@
 // moo: fixed_t, the raw Q48.16 value of a number literal
 #include "moo_number.h"
 
+#include <type_traits>
 #include <iterator>
 #include <optional>
 #include <functional>
@@ -360,6 +361,10 @@ public:
     // moo: one form. The node holds the exact Q48.16 value moo_numparse gave (docs/DESIGN.md "Literals"); there is no
     // double beside it, for the compiler, the analyzer or any tool (docs/DESIGN.md "Boundary").
     AstExprConstantNumber(const Location& location, fixed_t rawValue, ConstantNumberParseResult parseResult = ConstantNumberParseResult::Ok);
+    // moo: a node built from a floating point value is a compile error, not a silent truncation to raw units: a tool
+    // converts its value to Q48.16 first. A template, so an integer literal still picks the raw form unambiguously.
+    template<typename T, typename = std::enable_if_t<std::is_floating_point_v<T>>>
+    AstExprConstantNumber(const Location& location, T value, ConstantNumberParseResult parseResult = ConstantNumberParseResult::Ok) = delete;
 
     void visit(AstVisitor* visitor) override;
 

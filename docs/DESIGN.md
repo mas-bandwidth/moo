@@ -512,8 +512,8 @@ have relative errors, large in raw units near 2^47. Above 2^37 the oracle's own 
 than a raw unit (up to 512 raw).
 
 `fixSqrt` seeds its integer square root with the IEEE double square root and then repairs the
-result to the exact integer answer. Glenn ruled for zero floating point ("Yes, everything fixed point."), so the seed is
-replaced upstream in `fixed` by an integer one and arrives by moving the pin ("Zero floating point").
+result to the exact integer answer. moo's runtime is to carry no floating point at all, so the seed is replaced upstream
+in `fixed` by an integer one and arrives by moving the pin; until then it is the one exception ("Zero floating point").
 
 **`pow` and `^`:**
 
@@ -600,9 +600,10 @@ by Luau's `string.format` and stays unsupported. `%q` of a number uses `tostring
 
 ## Zero floating point
 
-moo has **no floating point type or instruction** in the code a host builds into its game: Common, Ast, Bytecode,
-Compiler and VM, and the vendored `fixed` (Glenn: "Yes, everything fixed point."). An archive of those sources
-disassembles to no floating point instruction; a host such as nova-stella checks it with a binary gate on every build.
+moo has **no floating point type or instruction** in the code a host builds into its program, Common, Ast, Bytecode,
+Compiler, VM and the vendored `fixed`, **with one exception until `fixed` lands its integer seed**: `fixed`'s
+`FIX_SQRT_SEED` (the last item below). Apart from that seed, an archive of those sources disassembles to no floating point
+instruction, and a host can check it with a binary gate.
 clang must be told not to vectorize (`-fno-vectorize -fno-slp-vectorize`, set in CMakeLists.txt for these targets): its
 vectorizers lower moo's integer code with floating point bit tricks, an int64 lane constant made by `movi` + `fneg.2d` or
 a sign flip by `xorpd`, exact but still floating point instructions. gcc does not. What went, and what replaced it:

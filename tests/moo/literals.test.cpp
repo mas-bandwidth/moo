@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 TEST_SUITE_BEGIN("literals");
 
@@ -160,6 +161,13 @@ TEST_CASE("LiteralAstHoldsOnlyTheRawValue")
     CHECK(tool.parseResult == ConstantNumberParseResult::Ok);
 
     static_assert(sizeof(AstExprConstantNumber::rawValue) == sizeof(int64_t), "the node holds the raw int64");
+
+    // a floating point value does not build a node (the deleted overload in Ast.h); an integer raw value does
+    static_assert(!std::is_constructible_v<AstExprConstantNumber, Location, double>, "a double must not build a number node");
+    static_assert(!std::is_constructible_v<AstExprConstantNumber, Location, float>, "a float must not build a number node");
+    static_assert(!std::is_constructible_v<AstExprConstantNumber, Location, double, ConstantNumberParseResult>, "nor with a result");
+    static_assert(std::is_constructible_v<AstExprConstantNumber, Location, int>, "an integer literal is a raw value");
+    static_assert(std::is_constructible_v<AstExprConstantNumber, Location, int64_t>, "a raw value builds a node");
 }
 
 // With LuauIntegerType2 on, moo has no integer type (docs/DESIGN.md "integer"): `1i` and `0x10i` are the parse error
