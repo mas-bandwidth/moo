@@ -102,44 +102,7 @@ size_t BytecodeBuilder::StringRefHash::operator()(const StringRef& v) const
 
 size_t BytecodeBuilder::ConstantKeyHash::operator()(const ConstantKey& key) const
 {
-    if (key.type == Constant::Type_Vectorf)
-    {
-        uint32_t i[4];
-        static_assert(sizeof(key.value) + sizeof(key.extra1) == sizeof(i), "Expecting vector to have four 32-bit components");
-        memcpy(i, &key.value, sizeof(i));
-
-        // scramble bits to make sure that integer coordinates have entropy in lower bits
-        i[0] ^= i[0] >> 17;
-        i[1] ^= i[1] >> 17;
-        i[2] ^= i[2] >> 17;
-        i[3] ^= i[3] >> 17;
-
-        // Optimized Spatial Hashing for Collision Detection of Deformable Objects
-        uint32_t h = (i[0] * 73856093) ^ (i[1] * 19349663) ^ (i[2] * 83492791) ^ (i[3] * 39916801);
-
-        return size_t(h);
-    }
-    else if (key.type == Constant::Type_Vectord)
-    {
-        uint64_t i[4];
-        static_assert(
-            sizeof(key.value) + sizeof(key.extra1) + sizeof(key.extra2) + sizeof(key.extra3) == sizeof(i),
-            "Expecting vector to have four 64-bit components"
-        );
-        memcpy(i, &key.value, sizeof(i));
-
-        // scramble bits to make sure that integer coordinates have entropy in lower bits
-        i[0] ^= i[0] >> 32;
-        i[1] ^= i[1] >> 32;
-        i[2] ^= i[2] >> 32;
-        i[3] ^= i[3] >> 32;
-
-        // Optimized Spatial Hashing for Collision Detection of Deformable Objects
-        uint32_t h = uint32_t(i[0] * 73856093) ^ uint32_t(i[1] * 19349663) ^ uint32_t(i[2] * 83492791) ^ uint32_t(i[3] * 39916801);
-
-        return size_t(h);
-    }
-    else
+    // moo: no float vector constant to hash: every key is its 64-bit value and its type
     {
         // finalizer from MurmurHash64B
         const uint32_t m = 0x5bd1e995;
@@ -371,12 +334,6 @@ int32_t BytecodeBuilder::addConstantBoolean(bool value)
     return addConstant(k, c);
 }
 
-int32_t BytecodeBuilder::addConstantNumber(double value)
-{
-    // moo: the compiler's double converts once, by the boundary rule (docs/DESIGN.md "Literals", "Boundary")
-    return addConstantNumberRaw(mooNumberFromDouble(value));
-}
-
 // moo: docs/DESIGN.md "Literals": the compiler stores number constants as the raw int64 in the moo bytecode version
 int32_t BytecodeBuilder::addConstantNumberRaw(int64_t value)
 {
@@ -392,18 +349,6 @@ int32_t BytecodeBuilder::addConstantNumberRaw(int64_t value)
     return addConstant(k, c);
 }
 
-// moo: docs/DESIGN.md "Boundary": the IEEE bits decoded in integer arithmetic, rounded once, ties to even; saturating
-int64_t BytecodeBuilder::mooNumberFromDouble(double value)
-{
-    int64_t raw = 0;
-    int status = moo_numfromdouble(value, &raw);
-    if (status == 0)
-        return raw;
-    if (status == 1)
-        return 0; // NaN
-    return value < 0 ? MOO_NUMBER_MIN : MOO_NUMBER_MAX;
-}
-
 int32_t BytecodeBuilder::addConstantInteger(int64_t value)
 {
     Constant c = {Constant::Type_Integer};
@@ -412,47 +357,6 @@ int32_t BytecodeBuilder::addConstantInteger(int64_t value)
     ConstantKey k = {Constant::Type_Integer};
     static_assert(sizeof(k.value) == sizeof(value), "Expecting integer to be 64-bit");
     memcpy(&k.value, &value, sizeof(value));
-
-    return addConstant(k, c);
-}
-
-int32_t BytecodeBuilder::addConstantVectorf(float x, float y, float z, float w)
-{
-    Constant c = {Constant::Type_Vectorf};
-    c.valueVectorf[0] = x;
-    c.valueVectorf[1] = y;
-    c.valueVectorf[2] = z;
-    c.valueVectorf[3] = w;
-
-    ConstantKey k = {Constant::Type_Vectorf};
-    static_assert(
-        sizeof(k.value) == sizeof(x) + sizeof(y) && sizeof(k.extra1) == sizeof(z) + sizeof(w), "Expecting vector to have four 32-bit components"
-    );
-    memcpy(&k.value, &x, sizeof(x));
-    memcpy((char*)&k.value + sizeof(x), &y, sizeof(y));
-    memcpy(&k.extra1, &z, sizeof(z));
-    memcpy((char*)&k.extra1 + sizeof(z), &w, sizeof(w));
-
-    return addConstant(k, c);
-}
-
-int32_t BytecodeBuilder::addConstantVectord(double x, double y, double z, double w)
-{
-    Constant c = {Constant::Type_Vectord};
-    c.valueVectord[0] = x;
-    c.valueVectord[1] = y;
-    c.valueVectord[2] = z;
-    c.valueVectord[3] = w;
-
-    ConstantKey k = {Constant::Type_Vectord};
-    static_assert(
-        sizeof(k.value) == sizeof(x) && sizeof(k.extra1) == sizeof(y) && sizeof(k.extra2) == sizeof(z) && sizeof(k.extra3) == sizeof(w),
-        "Expecting vector to have four 64-bit components"
-    );
-    memcpy(&k.value, &x, sizeof(x));
-    memcpy(&k.extra1, &y, sizeof(y));
-    memcpy(&k.extra2, &z, sizeof(z));
-    memcpy(&k.extra3, &w, sizeof(w));
 
     return addConstant(k, c);
 }
@@ -978,9 +882,8 @@ void BytecodeBuilder::writeFunction(std::string& ss, uint32_t id, uint8_t flags,
             }
             break;
 
-        // moo: no vector constant (docs/DESIGN.md "vec3, quat and transform"): a Type_Vectorf or Type_Vectord
-        // constant falls through to the default and is never written. The compiler stops producing such constants in
-        // moo-l3-vector-compiler-out.
+        // moo: no vector constant (docs/DESIGN.md "vec3, quat and transform"): the builder has no float vector constant
+        // type at all, so none can be written.
         case Constant::Type_String:
             writeByte(ss, LBC_CONSTANT_STRING);
             writeVarInt(ss, c.valueString);
@@ -2455,40 +2358,6 @@ void BytecodeBuilder::dumpConstant(std::string& result, int k, bool detailed) co
     }
     case Constant::Type_Integer:
         formatAppend(result, "%lld", (long long)(int64_t)data.valueInteger64);
-        break;
-    case Constant::Type_Vectorf:
-        // 3-vectors is the most common configuration, so truncate to three components if possible
-        if (data.valueVectorf[3] == 0.0f)
-            formatAppend(result, "%.9g, %.9g, %.9g", data.valueVectorf[0], data.valueVectorf[1], data.valueVectorf[2]);
-        else
-            formatAppend(result, "%.9g, %.9g, %.9g, %.9g", data.valueVectorf[0], data.valueVectorf[1], data.valueVectorf[2], data.valueVectorf[3]);
-        break;
-    case Constant::Type_Vectord:
-        if (FFlag::LuauCompileEmitVectorDouble)
-        {
-            // 3-vectors is the most common configuration, so truncate to three components if possible
-            if (data.valueVectord[3] == 0.0)
-                formatAppend(result, "%.17g, %.17g, %.17g", data.valueVectord[0], data.valueVectord[1], data.valueVectord[2]);
-            else
-                formatAppend(
-                    result, "%.17g, %.17g, %.17g, %.17g", data.valueVectord[0], data.valueVectord[1], data.valueVectord[2], data.valueVectord[3]
-                );
-        }
-        else
-        {
-            // 3-vectors is the most common configuration, so truncate to three components if possible
-            if (data.valueVectord[3] == 0.0f)
-                formatAppend(result, "%.9g, %.9g, %.9g", float(data.valueVectord[0]), float(data.valueVectord[1]), float(data.valueVectord[2]));
-            else
-                formatAppend(
-                    result,
-                    "%.9g, %.9g, %.9g, %.9g",
-                    float(data.valueVectord[0]),
-                    float(data.valueVectord[1]),
-                    float(data.valueVectord[2]),
-                    float(data.valueVectord[3])
-                );
-        }
         break;
     case Constant::Type_String:
     {

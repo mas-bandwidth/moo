@@ -20,7 +20,7 @@
 #include "Luau/Parser.h"
 #include "Luau/Scope.h"
 #include "Luau/Subtyping.h"
-#include "Luau/TimeTrace.h"
+#include "Luau/AnalysisClock.h"
 #include "Luau/Type.h"
 #include "Luau/TypeArena.h"
 #include "Luau/TypeCheckLimits.h"

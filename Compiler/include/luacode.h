@@ -74,12 +74,10 @@ struct lua_CompileOptions
 LUACODE_API char* luau_compile(const char* source, size_t size, lua_CompileOptions* options, size_t* outsize);
 
 // when libraryMemberConstantCb is called, these methods can be used to set a value of the opaque lua_CompileConstant struct
-// vector component 'w' is not visible to VM runtime configured with LUA_VECTOR_SIZE == 3, but can affect constant folding during compilation
 // string storage must outlive the invocation of 'luau_compile' which used the callback
 LUACODE_API void luau_set_compile_constant_nil(lua_CompileConstant* constant);
 LUACODE_API void luau_set_compile_constant_boolean(lua_CompileConstant* constant, int b);
-LUACODE_API void luau_set_compile_constant_number(lua_CompileConstant* constant, double n);
+// moo: a number constant is its raw Q48.16 value; there is no double form and no float vector constant
+LUACODE_API void luau_set_compile_constant_numberraw(lua_CompileConstant* constant, int64_t raw);
 LUACODE_API void luau_set_compile_constant_integer64(lua_CompileConstant* constant, int64_t l);
-LUACODE_API void luau_set_compile_constant_vector(lua_CompileConstant* constant, float x, float y, float z, float w);
-LUACODE_API void luau_set_compile_constant_vectord(lua_CompileConstant* constant, double x, double y, double z, double w);
 LUACODE_API void luau_set_compile_constant_string(lua_CompileConstant* constant, const char* s, size_t l);

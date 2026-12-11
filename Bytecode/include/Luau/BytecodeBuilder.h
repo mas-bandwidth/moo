@@ -77,12 +77,9 @@ public:
 
     int32_t addConstantNil();
     int32_t addConstantBoolean(bool value);
-    int32_t addConstantNumber(double value);
     // moo: a number constant given as its raw Q48.16 value (docs/DESIGN.md "Literals"; docs/history/layer3/moo-l3-bytecode-version.md)
     int32_t addConstantNumberRaw(int64_t value);
     int32_t addConstantInteger(int64_t value);
-    int32_t addConstantVectorf(float x, float y, float z, float w);
-    int32_t addConstantVectord(double x, double y, double z, double w);
     int32_t addConstantString(StringRef value);
     int32_t addImport(uint32_t iid);
     int32_t addConstantTable(const TableShape& shape);
@@ -202,10 +199,6 @@ public:
     static uint8_t getVersion();
     static uint8_t getTypeEncodingVersion();
 
-    // moo: a double's raw Q48.16 value by the boundary rule (moo_numfromdouble, ties to even), saturating, NaN gives 0
-    // (docs/DESIGN.md "Boundary"); exact for the doubles the compiler holds today
-    static int64_t mooNumberFromDouble(double value);
-
 protected:
     struct Constant
     {
@@ -215,8 +208,6 @@ protected:
             Type_Boolean,
             Type_Number,
             Type_Integer,
-            Type_Vectorf,
-            Type_Vectord,
             Type_String,
             Type_Import,
             Type_Table,
@@ -230,8 +221,6 @@ protected:
             bool valueBoolean;
             int64_t valueNumber; // moo: the raw Q48.16 value (docs/DESIGN.md "Literals")
             int64_t valueInteger64;
-            float valueVectorf[4];
-            double valueVectord[4];
             unsigned int valueString; // index into string table
             uint32_t valueImport;     // 10-10-10-2 encoded import id
             uint32_t valueTable;      // index into tableShapes[]
@@ -244,8 +233,7 @@ protected:
     {
         Constant::Type type;
         // Note: this stores value* from Constant; when type is Type_Number, this stores the raw Q48.16 value in uint64_t (moo).
-        // For Type_Vectorf, x and y are stored in 'value' and z and w are stored in 'extra1'.
-        // For Type_Vectord, x is stored in 'value', y, z and w are stored in 'extra1/2/3' accordingly.
+        // moo: extra1, extra2 and extra3 held Luau's float vector components; no constant uses them now, and they stay 0.
         uint64_t value;
         uint64_t extra1 = 0;
         uint64_t extra2 = 0;

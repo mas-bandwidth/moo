@@ -304,18 +304,6 @@ void toString(ToStringContext& ctx, BcFunction<BcVmConst>& function, const BcVmC
         append(ctx.result, "%.*s", int(end - buf), buf);
         break;
     }
-    case BcVmConstKind::Vectorf:
-        if (data.valueVectorf[3] == 0.0f)
-            append(ctx.result, "%.9g, %.9g, %.9g", data.valueVectorf[0], data.valueVectorf[1], data.valueVectorf[2]);
-        else
-            append(ctx.result, "%.9g, %.9g, %.9g, %.9g", data.valueVectorf[0], data.valueVectorf[1], data.valueVectorf[2], data.valueVectorf[3]);
-        break;
-    case BcVmConstKind::Vectord:
-        if (data.valueVectord[3] == 0.0)
-            append(ctx.result, "%.17g, %.17g, %.17g", data.valueVectord[0], data.valueVectord[1], data.valueVectord[2]);
-        else
-            append(ctx.result, "%.17g, %.17g, %.17g, %.17g", data.valueVectord[0], data.valueVectord[1], data.valueVectord[2], data.valueVectord[3]);
-        break;
     case BcVmConstKind::String:
         if (isPrintableStringConstant(data.valueString.data(), data.valueString.length()))
         {

@@ -6,7 +6,7 @@
 #include "Luau/ModuleResolver.h"
 #include "Luau/PrettyPrinter.h"
 #include "Luau/StringUtils.h"
-#include "Luau/TimeTrace.h"
+#include "Luau/AnalysisClock.h"
 #include "Luau/TypeAttach.h"
 #include "Luau/TypeCheckLimits.h"
 #include "Luau/TypeInfer.h"

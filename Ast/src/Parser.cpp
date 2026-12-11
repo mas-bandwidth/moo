@@ -8,7 +8,7 @@
 #include "Luau/TimeTrace.h"
 
 #include <algorithm>
-#include <unordered_set>
+#include <set>
 
 #include <errno.h>
 #include <limits.h>
@@ -1512,7 +1512,8 @@ AstStat* Parser::parseTypeAlias(const Location& start, bool exported, Position t
 namespace
 {
 
-const std::unordered_set<std::string> kAllowedMetamethods{
+// moo: std::set, not std::unordered_set: libc++ computes an unordered container's load factor in float, inline
+const std::set<std::string> kAllowedMetamethods{
     "__init",
     "__call",
     "__concat",
@@ -1532,7 +1533,7 @@ const std::unordered_set<std::string> kAllowedMetamethods{
     "__idiv",
 };
 
-const std::unordered_set<std::string> kExplicitlyDisallowedMetamethods{
+const std::set<std::string> kExplicitlyDisallowedMetamethods{
     "__index",
     "__newindex",
     "__mode",
@@ -3949,8 +3950,8 @@ AstExpr* Parser::parseAssertionExpr()
 }
 
 // moo: a number literal is the exact rational it denotes rounded once to the nearest Q48.16, ties to even
-// (moo_parse.h, docs/DESIGN.md "Literals"). The AST carries the raw value and the nearest double to it.
-static ConstantNumberParseResult parseDouble(double& result, fixed_t& rawResult, const char* data)
+// (moo_parse.h, docs/DESIGN.md "Literals"). The AST carries the raw value only.
+static ConstantNumberParseResult parseNumberLiteral(fixed_t& rawResult, const char* data)
 {
     fixed_t raw = 0;
     switch (moo_numparse(data, &raw))
@@ -3960,11 +3961,9 @@ static ConstantNumberParseResult parseDouble(double& result, fixed_t& rawResult,
     case MOO_PARSE_OUT_OF_RANGE:
         return ConstantNumberParseResult::OutOfRange;
     case MOO_PARSE_BELOW_RESOLUTION:
-        result = 0;
         rawResult = 0;
         return ConstantNumberParseResult::BelowResolution;
     default:
-        result = double(raw) * (1.0 / 65536.0);
         rawResult = raw;
         return ConstantNumberParseResult::Ok;
     }
@@ -5026,7 +5025,7 @@ AstExpr* Parser::parseNumber()
     if (options.storeCstData)
         sourceData = copy(scratchData);
 
-    // Remove all internal _ - they don't hold any meaning and this allows parsing code to just pass the string pointer to strtod et al
+    // Remove all internal _ - they don't hold any meaning and this allows parsing code to just pass the string pointer to moo_numparse
     if (scratchData.find('_') != std::string::npos)
     {
         scratchData.erase(std::remove(scratchData.begin(), scratchData.end(), '_'), scratchData.end());
@@ -5040,9 +5039,8 @@ AstExpr* Parser::parseNumber()
     }
     else
     {
-        double value = 0;
         fixed_t raw = 0;
-        ConstantNumberParseResult result = parseDouble(value, raw, scratchData.c_str());
+        ConstantNumberParseResult result = parseNumberLiteral(raw, scratchData.c_str());
         nextLexeme();
 
         if (result == ConstantNumberParseResult::Malformed)
@@ -5052,7 +5050,7 @@ AstExpr* Parser::parseNumber()
         if (result == ConstantNumberParseResult::OutOfRange)
             return reportExprError(start, {}, "Number literal out of range");
 
-        AstExprConstantNumber* node = allocator.alloc<AstExprConstantNumber>(start, value, raw, result);
+        AstExprConstantNumber* node = allocator.alloc<AstExprConstantNumber>(start, raw, result);
         if (options.storeCstData)
             cstNodeMap[node] = allocator.alloc<CstExprConstantNumber>(sourceData);
         return node;

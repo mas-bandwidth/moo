@@ -22,8 +22,9 @@ struct BytecodeGraphParser
 {
     struct BlockProducers
     {
-        std::unordered_map<Reg, BcOp> own;
-        std::unordered_map<Reg, BcOp> cached;
+        // moo: ordered maps (BcOpLess in BytecodeGraph.h says why)
+        std::map<Reg, BcOp> own;
+        std::map<Reg, BcOp> cached;
         BcOp multiReturn;
         Reg multiReturnStart;
         int invalidAfter = 255;
@@ -42,10 +43,10 @@ struct BytecodeGraphParser
     using Producers = std::vector<BlockProducers>;
 
     BcFunction<VmConst>& func;
-    std::unordered_map<uint32_t, BcOp> blockByPC;
+    std::map<uint32_t, BcOp> blockByPC;
     Producers producers;
     BcOp currentBlock;
-    std::unordered_map<BcOp, BcOp, BcOpHash> phiBlock;
+    std::map<BcOp, BcOp, BcOpLess> phiBlock;
 
     BytecodeGraphParser(BcFunction<VmConst>& func)
         : func(func)

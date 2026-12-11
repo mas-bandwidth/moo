@@ -9,9 +9,19 @@
 #include "moo.h"
 
 #include <functional>
+#include <string.h>
 #include <memory>
 #include <optional>
 #include <string>
+
+// moo: the configuration reader is a host tool, and its table holds doubles; moo hands over the nearest double's bits
+static double mooNumberToDouble(int64_t n)
+{
+    uint64_t bits = moo_todoublebits(n);
+    double d;
+    memcpy(&d, &bits, sizeof(d));
+    return d;
+}
 
 #define RETURN_WITH_ERROR(msg) \
     do \
@@ -60,7 +70,7 @@ static std::optional<ConfigTable> serializeTable(lua_State* L, std::string* erro
         switch (lua_type(L, -2))
         {
         case LUA_TNUMBER:
-            key = moo_todouble(lua_tonumber(L, -2)); // moo: the host side of the boundary is double
+            key = mooNumberToDouble(lua_tonumber(L, -2)); // moo: the host side of the boundary is double
             break;
         case LUA_TSTRING:
             key = std::string{lua_tostring(L, -2)};
@@ -73,7 +83,7 @@ static std::optional<ConfigTable> serializeTable(lua_State* L, std::string* erro
         switch (lua_type(L, -1))
         {
         case LUA_TNUMBER:
-            table[key] = moo_todouble(lua_tonumber(L, -1));
+            table[key] = mooNumberToDouble(lua_tonumber(L, -1));
             break;
         case LUA_TSTRING:
             table[key] = std::string{lua_tostring(L, -1)};

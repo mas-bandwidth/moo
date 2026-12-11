@@ -160,20 +160,8 @@ void AstExprConstantBool::visit(AstVisitor* visitor)
     visitor->visit(this);
 }
 
-// moo: a node a tool builds from a double keeps it and takes the nearest raw value, saturating, NaN to 0 (Ast.h)
-AstExprConstantNumber::AstExprConstantNumber(const Location& location, double value, ConstantNumberParseResult parseResult)
+AstExprConstantNumber::AstExprConstantNumber(const Location& location, fixed_t rawValue, ConstantNumberParseResult parseResult)
     : AstExpr(ClassIndex(), location)
-    , value(value)
-    , rawValue(moo_numfromdoublevalue(value))
-    , parseResult(parseResult)
-{
-}
-
-AstExprConstantNumber::AstExprConstantNumber(
-    const Location& location, double value, fixed_t rawValue, ConstantNumberParseResult parseResult
-)
-    : AstExpr(ClassIndex(), location)
-    , value(value)
     , rawValue(rawValue)
     , parseResult(parseResult)
 {

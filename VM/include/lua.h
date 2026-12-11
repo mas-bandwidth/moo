@@ -80,10 +80,8 @@ enum lua_Type
     LUA_TNUMBER,
     LUA_TINTEGER,
 
-    // When vector components are 'float', vector fits into the TValue
-#if LUA_VECTOR_DOUBLE == 0
+    // moo: the float vector's tag stays, at Luau's value-type position, for upstream merges; no value has it
     LUA_TVECTOR,
-#endif
 
     LUA_TSTRING, // all types above this must be value types, all types below this must be GC types - see iscollectable
 
@@ -94,11 +92,6 @@ enum lua_Type
     LUA_TBUFFER,
     LUA_TCLASS,
     LUA_TOBJECT,
-
-    // When vector components are 'double', it is a GCObject with heap-allocated data
-#if LUA_VECTOR_DOUBLE == 1
-    LUA_TVECTOR,
-#endif
 
     // moo: vec3, quat and transform, immutable GC values of Q48.16 components; after every upstream GC type so
     // upstream tags keep their values (docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 1)
@@ -145,7 +138,7 @@ enum lua_Type
 // clang-format on
 
 // type of numbers in moo: the raw Q48.16 fixed-point value (fixed's fixed_t, docs/DESIGN.md "Boundary").
-// Host floating point converts through moo_fromdouble and moo_todouble (moo.h).
+// Host floating point converts through IEEE-754 bit patterns: moo_fromdoublebits and moo_todoublebits (moo.h).
 #if defined(MOO_NUMBER_PROBE) && defined(__cplusplus)
 struct lua_Number // a build-only probe that turns every implicit use of a number into a compile error
 {
@@ -232,7 +225,8 @@ LUA_API const void* lua_topointer(lua_State* L, int idx);
 LUA_API void lua_pushnil(lua_State* L);
 LUA_API void lua_pushnumber(lua_State* L, lua_Number n);
 #if defined(__cplusplus) && !defined(MOO_NUMBER_PROBE)
-// moo: a host float crosses into the VM only through moo_fromdouble (moo.h); passing one here is a compile error
+// moo: a host float crosses into the VM only as bits, through moo_fromdoublebits (moo.h); passing one here is a compile
+// error. A deleted overload emits no code.
 void lua_pushnumber(lua_State* L, double n) = delete;
 void lua_pushnumber(lua_State* L, float n) = delete;
 void lua_pushnumber(lua_State* L, int n) = delete;
@@ -406,8 +400,6 @@ LUA_API void lua_concat(lua_State* L, int n);
 LUA_API void lua_setpointerencodekey(lua_State* L, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 LUA_API uintptr_t lua_encodepointer(lua_State* L, uintptr_t p);
 
-LUA_API double lua_clock();
-
 LUA_API void lua_setuserdatatag(lua_State* L, int idx, int tag);
 
 LUA_API void lua_setuserdatadtor(lua_State* L, int tag, lua_Destructor dtor);
@@ -498,11 +490,7 @@ LUA_API void lua_registeruserdatadirectfieldget(lua_State* L, int tag, const cha
 
 // Helpers for writing result values from a direct field handler.
 LUA_API void lua_userdatadirectfield_setnumber(void* result, lua_Number n);
-#if LUA_VECTOR_SIZE == 4
-LUA_API void lua_userdatadirectfield_setvector(void* result, LUA_VECTOR_TYPE x, LUA_VECTOR_TYPE y, LUA_VECTOR_TYPE z, LUA_VECTOR_TYPE w);
-#else
-LUA_API void lua_userdatadirectfield_setvector(void* result, LUA_VECTOR_TYPE x, LUA_VECTOR_TYPE y, LUA_VECTOR_TYPE z);
-#endif
+// moo: no lua_userdatadirectfield_setvector: no float vector can be made
 LUA_API void lua_userdatadirectfield_setboolean(void* result, int b);
 LUA_API void lua_userdatadirectfield_setinteger64(void* result, int64_t n);
 LUA_API void lua_userdatadirectfield_setnil(void* result);

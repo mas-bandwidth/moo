@@ -27,7 +27,6 @@ static_assert(sizeof(GCheader) == 16, "GC header layout changed");
 static_assert(sizeof(TValue) == moo_sizeof(TValue), "value layout changed");
 static_assert(sizeof(LuaNode) == moo_sizeof(LuaNode), "table node layout changed");
 static_assert(sizeof(Instruction) == moo_sizeof(Instruction), "instruction size changed");
-static_assert(sizeof(LuauVector) == moo_sizeof(LuauVector), "vector object layout changed");
 static_assert(sizeof(FeedbackVectorSlot) == moo_sizeof(FeedbackVectorSlot), "feedback vector slot layout changed");
 // docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 2
 static_assert(sizeof(MooVec3) == moo_sizeof(MooVec3), "vec3 object layout changed");
@@ -71,7 +70,7 @@ static_assert(alignof(TValue) <= 8 && alignof(LuaNode) <= 8 && alignof(LuaTable)
 static_assert(alignof(Udata) <= 8 && alignof(Buffer) <= 8 && alignof(Proto) <= 8 && alignof(LocVar) <= 8, "object alignment");
 static_assert(alignof(UpVal) <= 8 && alignof(Closure) <= 8 && alignof(LuauClass) <= 8 && alignof(LuauObject) <= 8, "object alignment");
 static_assert(alignof(lua_State) <= 8 && alignof(CallInfo) <= 8 && alignof(FeedbackVectorSlot) <= 8, "object alignment");
-static_assert(alignof(MooVec3) <= 8 && alignof(MooQuat) <= 8 && alignof(MooTransform) <= 8 && alignof(LuauVector) <= 8, "object alignment");
+static_assert(alignof(MooVec3) <= 8 && alignof(MooQuat) <= 8 && alignof(MooTransform) <= 8, "object alignment");
 static_assert(alignof(MooVec2) <= 8 && alignof(MooMat3) <= 8 && alignof(MooPlane) <= 8 && alignof(MooAABB) <= 8 && alignof(MooFix30) <= 8, "object alignment");
 static_assert(alignof(MooFixedWide) <= 8 && alignof(MooPosWide) <= 8 && alignof(MooWorldTransformWide) <= 8 && alignof(MooAABBWide) <= 8 && alignof(MooTime) <= 8, "object alignment");
 // global_State carries alignas(16) storage; it is the host allocator's one block of that alignment (lstate.cpp LG)

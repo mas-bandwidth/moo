@@ -1,6 +1,8 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "Luau/BuiltinDefinitions.h"
 
+#include "moo_number.h"
+
 #include "Luau/Ast.h"
 #include "Luau/BuiltinTypeFunctions.h"
 #include "Luau/Clone.h"
@@ -1288,7 +1290,7 @@ std::optional<WithPredicate<TypePackId>> MagicSelect::handleOldSolver(
     {
         const auto& [v, tail] = flatten(paramPack);
 
-        int offset = int(num->value);
+        int offset = int(moo_numclampint(moo_numtrunc(num->rawValue))); // moo: toward zero, clamped, in integers
         if (offset > 0)
         {
             if (size_t(offset) < v.size())
@@ -1330,7 +1332,7 @@ bool MagicSelect::infer(const MagicFunctionCallContext& context)
     {
         const auto& [v, tail] = flatten(context.arguments);
 
-        int offset = int(num->value);
+        int offset = int(moo_numclampint(moo_numtrunc(num->rawValue))); // moo: toward zero, clamped, in integers
         if (offset > 0)
         {
             if (size_t(offset) < v.size())

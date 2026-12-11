@@ -15,7 +15,6 @@
 #include "lvm.h"
 #include "lnumutils.h"
 #include "lbuffer.h"
-#include "lvector.h"
 #include "moo_vec3.h"      // moo: the vec3, quat and transform C API
 #include "moo_quat.h"      // moo: quat
 #include "moo_transform.h" // moo: transform
@@ -1644,11 +1643,6 @@ int lua_gc(lua_State* L, int what, int data)
         else
             g->GCthreshold = 0;
 
-#ifdef LUAI_GCMETRICS
-        double startmarktime = g->gcmetrics.currcycle.marktime;
-        double startsweeptime = g->gcmetrics.currcycle.sweeptime;
-#endif
-
         // track how much work the loop will actually perform
         uint64_t actualwork = 0;
 
@@ -1664,30 +1658,6 @@ int lua_gc(lua_State* L, int what, int data)
                 break;
             }
         }
-
-#ifdef LUAI_GCMETRICS
-        // record explicit step statistics
-        GCCycleMetrics* cyclemetrics = g->gcstate == GCSpause ? &g->gcmetrics.lastcycle : &g->gcmetrics.currcycle;
-
-        double totalmarktime = cyclemetrics->marktime - startmarktime;
-        double totalsweeptime = cyclemetrics->sweeptime - startsweeptime;
-
-        if (totalmarktime > 0.0)
-        {
-            cyclemetrics->markexplicitsteps++;
-
-            if (totalmarktime > cyclemetrics->markmaxexplicittime)
-                cyclemetrics->markmaxexplicittime = totalmarktime;
-        }
-
-        if (totalsweeptime > 0.0)
-        {
-            cyclemetrics->sweepexplicitsteps++;
-
-            if (totalsweeptime > cyclemetrics->sweepmaxexplicittime)
-                cyclemetrics->sweepmaxexplicittime = totalsweeptime;
-        }
-#endif
 
         // if cycle hasn't finished, advance threshold forward for the amount of extra work performed
         if (g->gcstate != GCSpause)
@@ -2410,52 +2380,26 @@ void lua_registeruserdatadirectfieldget(lua_State* L, int tag, const char* field
 
 void lua_userdatadirectfield_setnumber(void* result, lua_Number n)
 {
-    TValue* slot = LUA_VECTOR_DOUBLE ? static_cast<DirectFieldResult*>(result)->slot : static_cast<TValue*>(result);
+    TValue* slot = static_cast<TValue*>(result);
     setnvalue(slot, n);
 }
 
-#if LUA_VECTOR_SIZE == 4
-void lua_userdatadirectfield_setvector(void* result, LUA_VECTOR_TYPE x, LUA_VECTOR_TYPE y, LUA_VECTOR_TYPE z, LUA_VECTOR_TYPE w)
-{
-    if (LUA_VECTOR_DOUBLE == 1)
-    {
-        DirectFieldResult* dfr = static_cast<DirectFieldResult*>(result);
-        setvvalue(dfr->L, dfr->slot, x, y, z, w);
-    }
-    else
-    {
-        setvvalue((lua_State*)nullptr, static_cast<TValue*>(result), x, y, z, w);
-    }
-}
-#else
-void lua_userdatadirectfield_setvector(void* result, LUA_VECTOR_TYPE x, LUA_VECTOR_TYPE y, LUA_VECTOR_TYPE z)
-{
-    if (LUA_VECTOR_DOUBLE == 1)
-    {
-        DirectFieldResult* dfr = static_cast<DirectFieldResult*>(result);
-        setvvalue(dfr->L, dfr->slot, x, y, z, 0);
-    }
-    else
-    {
-        setvvalue((lua_State*)nullptr, static_cast<TValue*>(result), x, y, z, 0);
-    }
-}
-#endif
+// moo: no lua_userdatadirectfield_setvector: no float vector can be made
 
 void lua_userdatadirectfield_setboolean(void* result, int b)
 {
-    TValue* slot = LUA_VECTOR_DOUBLE ? static_cast<DirectFieldResult*>(result)->slot : static_cast<TValue*>(result);
+    TValue* slot = static_cast<TValue*>(result);
     setbvalue(slot, b);
 }
 
 void lua_userdatadirectfield_setinteger64(void* result, int64_t n)
 {
-    TValue* slot = LUA_VECTOR_DOUBLE ? static_cast<DirectFieldResult*>(result)->slot : static_cast<TValue*>(result);
+    TValue* slot = static_cast<TValue*>(result);
     setlvalue(slot, n);
 }
 
 void lua_userdatadirectfield_setnil(void* result)
 {
-    TValue* slot = LUA_VECTOR_DOUBLE ? static_cast<DirectFieldResult*>(result)->slot : static_cast<TValue*>(result);
+    TValue* slot = static_cast<TValue*>(result);
     setnilvalue(slot);
 }

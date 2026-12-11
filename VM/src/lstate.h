@@ -107,62 +107,6 @@ struct GCStats
     uint64_t heapgoalsizebytes = 0;
 };
 
-#ifdef LUAI_GCMETRICS
-struct GCCycleMetrics
-{
-    size_t starttotalsizebytes = 0;
-    size_t heaptriggersizebytes = 0;
-
-    double pausetime = 0.0; // time from end of the last cycle to the start of a new one
-
-    double starttimestamp = 0.0;
-    double endtimestamp = 0.0;
-
-    double marktime = 0.0;
-    double markassisttime = 0.0;
-    double markmaxexplicittime = 0.0;
-    size_t markexplicitsteps = 0;
-    size_t markwork = 0;
-
-    double atomicstarttimestamp = 0.0;
-    size_t atomicstarttotalsizebytes = 0;
-    double atomictime = 0.0;
-
-    // specific atomic stage parts
-    double atomictimeupval = 0.0;
-    double atomictimeweak = 0.0;
-    double atomictimegray = 0.0;
-    double atomictimeembedder = 0.0;
-    double atomictimeclear = 0.0;
-
-    double sweeptime = 0.0;
-    double sweepassisttime = 0.0;
-    double sweepmaxexplicittime = 0.0;
-    size_t sweepexplicitsteps = 0;
-    size_t sweepwork = 0;
-
-    size_t assistwork = 0;
-    size_t explicitwork = 0;
-
-    size_t propagatework = 0;
-    size_t propagateagainwork = 0;
-
-    size_t endtotalsizebytes = 0;
-};
-
-struct GCMetrics
-{
-    double stepexplicittimeacc = 0.0;
-    double stepassisttimeacc = 0.0;
-
-    // when cycle is completed, last cycle values are updated
-    uint64_t completedcycles = 0;
-
-    GCCycleMetrics lastcycle;
-    GCCycleMetrics currcycle;
-};
-#endif
-
 // Callbacks that can be used to to redirect code execution from Luau bytecode VM to a custom implementation (AoT/JiT/sandboxing/...)
 struct lua_ExecutionCallbacks
 {
@@ -286,9 +230,6 @@ typedef struct global_State
     // lastprotoid, so sizeof(global_State), and with it the initial totalbytes, is unchanged
     uint64_t mootempfence;
 
-#ifdef LUAI_GCMETRICS
-    GCMetrics gcmetrics;
-#endif
 } global_State;
 // clang-format on
 
@@ -352,7 +293,6 @@ union GCObject
     struct LuauBuffer buf;
     struct LuauClass lclass;
     struct LuauObject lobject;
-    struct LuauVector vec;
     struct MooVec3 v3;      // moo: vec3
     struct MooQuat q;       // moo: quat
     struct MooTransform tf; // moo: transform
@@ -379,7 +319,6 @@ union GCObject
 #define gco2buf(o) check_exp((o)->gch.tt == LUA_TBUFFER, &((o)->buf))
 #define gco2class(o) check_exp((o)->gch.tt == LUA_TCLASS, &((o)->lclass))
 #define gco2object(o) check_exp((o)->gch.tt == LUA_TOBJECT, &((o)->lobject))
-#define gco2vec(o) check_exp((o)->gch.tt == LUA_TVECTOR, &((o)->vec))
 // moo: vec3
 #define gco2vec3(o) check_exp((o)->gch.tt == LUA_TVEC3, &((o)->v3))
 // moo: quat

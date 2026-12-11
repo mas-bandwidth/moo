@@ -34,7 +34,7 @@ if(MOO_JIT_INLINER)
     message(FATAL_ERROR "MOO_JIT_INLINER: the JIT inliner folds numbers as doubles and is excluded from moo (docs/DESIGN.md, \"Native codegen\")")
 endif()
 
-option(LUAU_VECTOR_DOUBLE "Use 64-bit doubles for vector components" OFF)
+option(LUAU_VECTOR_DOUBLE "Use 64-bit doubles for vector components (excluded from moo; on is a configure error)" OFF)
 option(LUAU_VECTOR_FOUR_WIDE "Enable 4-wide mode for vectors, adding a 'w' component" OFF)
 
 if(LUAU_BUILD_SHARED AND NOT LUAU_EXTERN_C)
@@ -287,7 +287,8 @@ if(LUAU_EXTERN_C)
 endif()
 
 if(LUAU_VECTOR_DOUBLE)
-    target_compile_definitions(Luau.VM PUBLIC "LUA_VECTOR_DOUBLE=1")
+    # moo: Luau's double vector is a float vector, and moo has no floating point (docs/DESIGN.md, "Boundary")
+    message(FATAL_ERROR "LUAU_VECTOR_DOUBLE is not supported: moo has no floating point")
 endif()
 
 if(LUAU_VECTOR_FOUR_WIDE)

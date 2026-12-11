@@ -21,10 +21,10 @@
 #include "ValueTracking.h"
 
 #include <algorithm>
+#include <limits>
 #include <array>
 #include <bitset>
 
-#include <math.h>
 #include <stdlib.h>
 
 LUAU_FASTINTVARIABLE(LuauCompileLoopUnrollThreshold, 25)
@@ -1027,12 +1027,13 @@ struct Compiler
 
         if (inlinedCost > threshold && !isIife)
         {
-            bytecode.addDebugRemark("inlining failed: too expensive (cost %d, profit %.2fx)", inlinedCost, double(inlineProfit) / 100);
+            // moo: the profit is a whole percentage, printed as x.yy in integer arithmetic (as Luau's %.2f of profit / 100)
+            bytecode.addDebugRemark("inlining failed: too expensive (cost %d, profit %d.%02dx)", inlinedCost, inlineProfit / 100, inlineProfit % 100);
             return false;
         }
 
         bytecode.addDebugRemark(
-            "inlining succeeded (cost %d, profit %.2fx, depth %d)", inlinedCost, double(inlineProfit) / 100, int(inlineFrames.size())
+            "inlining succeeded (cost %d, profit %d.%02dx, depth %d)", inlinedCost, inlineProfit / 100, inlineProfit % 100, int(inlineFrames.size())
         );
 
         compileInlinedCall(expr, func, target, targetCount);
@@ -4298,12 +4299,18 @@ struct Compiler
         if (unrolledCost > threshold)
         {
             bytecode.addDebugRemark(
-                "loop unroll failed: too expensive (iterations %d, cost %d, profit %.2fx)", tripCount, unrolledCost, double(unrollProfit) / 100
+                "loop unroll failed: too expensive (iterations %d, cost %d, profit %d.%02dx)",
+                tripCount,
+                unrolledCost,
+                unrollProfit / 100,
+                unrollProfit % 100
             );
             return false;
         }
 
-        bytecode.addDebugRemark("loop unroll succeeded (iterations %d, cost %d, profit %.2fx)", tripCount, unrolledCost, double(unrollProfit) / 100);
+        bytecode.addDebugRemark(
+            "loop unroll succeeded (iterations %d, cost %d, profit %d.%02dx)", tripCount, unrolledCost, unrollProfit / 100, unrollProfit % 100
+        );
 
         compileUnrolledFor(stat, tripCount, fromc.valueNumber, stepc.valueNumber);
         return true;
@@ -6103,13 +6110,14 @@ void setCompileConstantBoolean(CompileConstant* constant, bool b)
     target->valueBoolean = b;
 }
 
-void setCompileConstantNumber(CompileConstant* constant, double n)
+void setCompileConstantNumberRaw(CompileConstant* constant, int64_t raw)
 {
     Compile::Constant* target = reinterpret_cast<Compile::Constant*>(constant);
 
-    // moo: a host double converts once by the boundary rule
+    // moo: the raw Q48.16 value, saturated into the number's domain (a host with a double converts its bits first,
+    // moo_fromdoublebits)
     target->type = Compile::Constant::Type_Number;
-    target->valueNumber = moo_numfromdoublevalue(n);
+    target->valueNumber = raw < MOO_NUMBER_MIN ? MOO_NUMBER_MIN : raw;
 }
 
 void setCompileConstantInteger64(CompileConstant* constant, int64_t l)
@@ -6118,18 +6126,6 @@ void setCompileConstantInteger64(CompileConstant* constant, int64_t l)
 
     target->type = Compile::Constant::Type_Integer;
     target->valueInteger64 = l;
-}
-
-void setCompileConstantVector(CompileConstant* constant, float x, float y, float z, float w)
-{
-    // moo: no float vector; the constant stays Type_Unknown
-    (void)constant, (void)x, (void)y, (void)z, (void)w;
-}
-
-void setCompileConstantVectord(CompileConstant* constant, double x, double y, double z, double w)
-{
-    // moo: no float vector; the constant stays Type_Unknown
-    (void)constant, (void)x, (void)y, (void)z, (void)w;
 }
 
 void setCompileConstantString(CompileConstant* constant, const char* s, size_t l)

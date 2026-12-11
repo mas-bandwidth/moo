@@ -8,6 +8,8 @@
 #include "Luau/StringUtils.h"
 #include "Luau/Common.h"
 
+#include "moo_format.h"
+
 #include <algorithm>
 #include <cmath>
 #include <climits>
@@ -119,7 +121,7 @@ static bool similar(AstExpr* lhs, AstExpr* rhs)
     CASE(AstExprGroup) return similar(le->expr, re->expr);
     CASE(AstExprConstantNil) return true;
     CASE(AstExprConstantBool) return le->value == re->value;
-    CASE(AstExprConstantNumber) return le->value == re->value;
+    CASE(AstExprConstantNumber) return le->rawValue == re->rawValue;
     CASE(AstExprConstantInteger) return le->value == re->value;
     CASE(AstExprConstantString) return le->value.size == re->value.size && memcmp(le->value.data, re->value.data, le->value.size) == 0;
     CASE(AstExprLocal) return le->local == re->local;
@@ -1254,9 +1256,18 @@ public:
 private:
     LintContext* context;
 
-    double getLoopEnd(double from, double to)
+    // moo: in raw Q48.16: from + floor(to - from). Only reached with from <= to, both literals in the number's domain,
+    // so the difference fits.
+    fixed_t getLoopEnd(fixed_t from, fixed_t to)
     {
-        return from + floor(to - from);
+        return from + ((to - from) & ~fixed_t(MOO_NUMBER_ONE - 1));
+    }
+
+    static std::string numberText(fixed_t raw)
+    {
+        char buffer[64];
+        char* end = moo_numtostr(buffer, raw);
+        return std::string(buffer, end);
     }
 
     bool visit(AstStatFor* node) override
@@ -1272,30 +1283,30 @@ private:
             Location rangeLocation(node->from->location, node->to->location);
 
             // for i=#t,1 do
-            if (fu && fu->op == AstExprUnary::Op::Len && tc && tc->value == 1.0)
+            if (fu && fu->op == AstExprUnary::Op::Len && tc && tc->rawValue == MOO_NUMBER_ONE)
                 emitWarning(
                     *context, LintWarning::Code_ForRange, rangeLocation, "For loop should iterate backwards; did you forget to specify -1 as step?"
                 );
             // for i=8,1 do
-            else if (fc && tc && fc->value > tc->value)
+            else if (fc && tc && fc->rawValue > tc->rawValue)
                 emitWarning(
                     *context, LintWarning::Code_ForRange, rangeLocation, "For loop should iterate backwards; did you forget to specify -1 as step?"
                 );
             // for i=1,8.75 do
-            else if (fc && tc && getLoopEnd(fc->value, tc->value) != tc->value)
+            else if (fc && tc && getLoopEnd(fc->rawValue, tc->rawValue) != tc->rawValue)
                 emitWarning(
                     *context,
                     LintWarning::Code_ForRange,
                     rangeLocation,
-                    "For loop ends at %g instead of %g; did you forget to specify step?",
-                    getLoopEnd(fc->value, tc->value),
-                    tc->value
+                    "For loop ends at %s instead of %s; did you forget to specify step?",
+                    numberText(getLoopEnd(fc->rawValue, tc->rawValue)).c_str(),
+                    numberText(tc->rawValue).c_str()
                 );
             // for i=0,#t do
-            else if (fc && tu && fc->value == 0.0 && tu->op == AstExprUnary::Op::Len)
+            else if (fc && tu && fc->rawValue == 0 && tu->op == AstExprUnary::Op::Len)
                 emitWarning(*context, LintWarning::Code_ForRange, rangeLocation, "For loop starts at 0, but arrays start at 1");
             // for i=#t,0 do
-            else if (fu && fu->op == AstExprUnary::Op::Len && tc && tc->value == 0.0)
+            else if (fu && fu->op == AstExprUnary::Op::Len && tc && tc->rawValue == 0)
                 emitWarning(
                     *context,
                     LintWarning::Code_ForRange,
@@ -1932,17 +1943,20 @@ private:
             }
             else if (AstExprConstantNumber* expr = item.key->as<AstExprConstantNumber>())
             {
-                if (expr->value >= 1 && expr->value <= double(count) && double(int(expr->value)) == expr->value)
+                // moo: an integer-valued raw value and its integer, in integer arithmetic
+                bool integral = moo_numisinteger(expr->rawValue);
+                int64_t index = expr->rawValue >> MOO_NUMBER_FRACTION_BITS;
+                if (integral && index >= 1 && index <= int64_t(count))
                     emitWarning(
                         *context,
                         LintWarning::Code_TableLiteral,
                         expr->location,
                         "Table index %d is a duplicate; previously defined as a list entry",
-                        int(expr->value)
+                        int(index)
                     );
-                else if (expr->value >= 0 && expr->value <= double(INT_MAX) && double(int(expr->value)) == expr->value)
+                else if (integral && index >= 0 && index <= INT_MAX)
                 {
-                    int& line = indices[int(expr->value)];
+                    int& line = indices[int(index)];
 
                     if (line)
                         emitWarning(
@@ -1950,7 +1964,7 @@ private:
                             LintWarning::Code_TableLiteral,
                             expr->location,
                             "Table index %d is a duplicate; previously defined at line %d",
-                            int(expr->value),
+                            int(index),
                             line
                         );
                     else
@@ -2795,7 +2809,7 @@ private:
         if (func->index == "insert" && node->args.size >= 3)
         {
             // table.insert(t, 0, ?)
-            if (isConstant(args[1], 0.0))
+            if (isConstant(args[1], 0))
                 emitWarning(
                     *context,
                     LintWarning::Code_TableOperations,
@@ -2815,7 +2829,7 @@ private:
 
             // table.insert(t, #t+1, ?)
             if (AstExprBinary* add = args[1]->as<AstExprBinary>();
-                add && add->op == AstExprBinary::Add && isLength(add->left, args[0]) && isConstant(add->right, 1.0))
+                add && add->op == AstExprBinary::Add && isLength(add->left, args[0]) && isConstant(add->right, 1))
                 emitWarning(
                     *context,
                     LintWarning::Code_TableOperations,
@@ -2827,7 +2841,7 @@ private:
         if (func->index == "remove" && node->args.size >= 2)
         {
             // table.remove(t, 0)
-            if (isConstant(args[1], 0.0))
+            if (isConstant(args[1], 0))
                 emitWarning(
                     *context,
                     LintWarning::Code_TableOperations,
@@ -2840,7 +2854,7 @@ private:
 
             // table.remove(t, #t-1)
             if (AstExprBinary* sub = args[1]->as<AstExprBinary>();
-                sub && sub->op == AstExprBinary::Sub && isLength(sub->left, args[0]) && isConstant(sub->right, 1.0))
+                sub && sub->op == AstExprBinary::Sub && isLength(sub->left, args[0]) && isConstant(sub->right, 1))
                 emitWarning(
                     *context,
                     LintWarning::Code_TableOperations,
@@ -2853,7 +2867,7 @@ private:
         if (func->index == "move" && node->args.size >= 4)
         {
             // table.move(t, 0, _, _)
-            if (isConstant(args[1], 0.0))
+            if (isConstant(args[1], 0))
                 emitWarning(
                     *context,
                     LintWarning::Code_TableOperations,
@@ -2862,7 +2876,7 @@ private:
                 );
 
             // table.move(t, _, _, 0)
-            else if (isConstant(args[3], 0.0))
+            else if (isConstant(args[3], 0))
                 emitWarning(
                     *context,
                     LintWarning::Code_TableOperations,
@@ -2893,10 +2907,11 @@ private:
         }
     }
 
-    bool isConstant(AstExpr* expr, double value)
+    // moo: an integer constant, compared on the raw value
+    bool isConstant(AstExpr* expr, int value)
     {
         AstExprConstantNumber* n = expr->as<AstExprConstantNumber>();
-        return n && n->value == value;
+        return n && n->rawValue == moo_numfromint(value);
     }
 
     bool isLength(AstExpr* expr, AstExpr* table)

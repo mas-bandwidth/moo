@@ -13,7 +13,6 @@
 #include "fixed/fixed_vec.h"      // moo: layer 3c, fixHalfSum and fixHalfDifference
 
 #include <limits>
-#include <math.h>
 
 // moo: Q48.16 constants, each rounded once to the nearest 2^-16
 #define MOO_MATH_PI (fixed_t(205887))          // round(pi * 2^16): 3.14159265358979323846 * 65536 = 205887.416...

@@ -1250,19 +1250,8 @@ static const union
     char little; // true iff machine is little endian
 } nativeendian = {1};
 
-// assume we need to align for double & pointers
+// assume we need to align for 8-byte values and pointers
 #define MAXALIGN 8
-
-/*
-** Union for serializing floats
-*/
-typedef union Ftypes
-{
-    float f;
-    double d;
-    double n;
-    char buff[5 * sizeof(double)]; // enough for any float type
-} Ftypes;
 
 /*
 ** information to pack/unpack stuff
@@ -1504,7 +1493,7 @@ static void copywithendian(volatile char* dest, volatile const char* src, int si
 }
 
 // moo: floats pack and unpack by the boundary rule (docs/DESIGN.md "Boundary"), in integer arithmetic only:
-// moo_numtofloatbits, moo_numtodoublebits, moo_numfromfloat and moo_numfromdouble. A NaN, infinity or out-of-range
+// moo_numtofloatbits, moo_numtodoublebits, moo_numfromfloatbits and moo_numfromdoublebits. A NaN, infinity or out-of-range
 // float never becomes a number.
 static void moo_packfloat_error(lua_State* L, int status)
 {
@@ -1723,16 +1712,16 @@ static int str_unpack(lua_State* L)
             int status;
             copywithendian(raw, data + pos, size, h.islittle);
             if (h.fltype == 0)
-            { // 'f': float bits, widened to double exactly, decoded in integer arithmetic
-                float f;
-                memcpy(&f, raw, 4);
-                status = moo_numfromfloat(f, &num);
+            { // 'f': binary32 bits, decoded in integer arithmetic exactly as their widening to binary64 would be
+                uint32_t bits;
+                memcpy(&bits, raw, 4);
+                status = moo_numfromfloatbits(bits, &num);
             }
             else if (h.fltype == 1)
-            { // 'd': double bits, decoded in integer arithmetic
-                double d;
-                memcpy(&d, raw, 8);
-                status = moo_numfromdouble(d, &num);
+            { // 'd': binary64 bits, decoded in integer arithmetic
+                uint64_t bits;
+                memcpy(&bits, raw, 8);
+                status = moo_numfromdoublebits(bits, &num);
             }
             else
             { // 'n': the raw Q48.16 int64, an exact round trip

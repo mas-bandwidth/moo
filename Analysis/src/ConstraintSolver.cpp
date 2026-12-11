@@ -21,7 +21,7 @@
 #include "Luau/ScopedSeenSet.h"
 #include "Luau/Simplify.h"
 #include "Luau/TableLiteralInference.h"
-#include "Luau/TimeTrace.h"
+#include "Luau/AnalysisClock.h"
 #include "Luau/ToString.h"
 #include "Luau/Type.h"
 #include "Luau/TypeFunction.h"

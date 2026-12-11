@@ -6,6 +6,8 @@
 #include "Luau/StringUtils.h"
 #include "Luau/Common.h"
 
+#include "moo_format.h"
+
 #include <math.h>
 
 LUAU_FASTFLAG(LuauExperimentalIfLocalAnalysis)
@@ -327,7 +329,14 @@ struct AstJsonEncoder : public AstVisitor
             "AstExprConstantNumber",
             [&]()
             {
-                write("value", node->value);
+                // moo: the shortest decimal that reads back to exactly the raw Q48.16 value (moo_format.h)
+                char buffer[64];
+                char* end = moo_numtostr(buffer, node->rawValue);
+                if (comma)
+                    writeRaw(",");
+                comma = true;
+                writeRaw("\"value\":");
+                writeRaw(std::string_view(buffer, size_t(end - buffer)));
             }
         );
     }

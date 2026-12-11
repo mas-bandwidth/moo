@@ -3,6 +3,7 @@
 
 #include "Luau/DenseHash.h"
 
+#include <chrono>
 #include <thread>
 #include <atomic>
 #include <string>
@@ -72,23 +73,29 @@ static void profilerTrigger(lua_State* L, int gc)
     gProfiler.callbacks->interrupt = nullptr;
 }
 
+// moo: the VM reads no clock and has no lua_clock; the profiler, a host tool, keeps its own in whole microseconds
+static uint64_t profilerMicroseconds()
+{
+    return uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 static void profilerLoop()
 {
-    double last = lua_clock();
+    uint64_t last = profilerMicroseconds();
 
     while (!gProfiler.exit)
     {
-        double now = lua_clock();
+        uint64_t now = profilerMicroseconds();
 
-        if (now - last >= 1.0 / double(gProfiler.frequency))
+        if (now - last >= 1000000 / uint64_t(gProfiler.frequency))
         {
-            int64_t ticks = int64_t((now - last) * 1e6);
+            uint64_t ticks = now - last;
 
             gProfiler.ticks += ticks;
             gProfiler.samples++;
             gProfiler.callbacks->interrupt = profilerTrigger;
 
-            last += ticks * 1e-6;
+            last += ticks;
         }
         else
         {

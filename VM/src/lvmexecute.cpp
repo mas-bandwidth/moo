@@ -581,12 +581,7 @@ reentry:
                             int slot = LUAU_INSN_C(insn) & dispatch->nodemask8;
                             LuaNode* n = &dispatch->node[slot];
 
-#if LUA_VECTOR_DOUBLE == 1
-                            DirectFieldResult dfr{L, ra};
-                            void* resultarg = &dfr;
-#else
-                            void* resultarg = ra;
-#endif
+                            void* resultarg = ra; // moo: always the TValue slot; no double vector needs the state
 
                             if (LUAU_LIKELY(ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n))))
                             {

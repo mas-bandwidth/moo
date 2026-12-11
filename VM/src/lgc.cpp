@@ -12,12 +12,12 @@
 #include "ludata.h"
 #include "lbuffer.h"
 #include "lclass.h"
-#include "lvector.h"
 #include "moo_tempreuse.h" // moo: expression-temporary reuse
 
 #include <string.h>
 
-// moo: the GC metrics time every step with lua_clock; moo's VM reads no clock (docs/DETERMINISM.md, 4)
+// moo: Luau's GC metrics are removed: they timed every step with a clock, and moo's VM reads no clock and has no
+// floating point (docs/DETERMINISM.md, 4). Defining LUAI_GCMETRICS is refused.
 #ifdef LUAI_GCMETRICS
 #error "moo: LUAI_GCMETRICS reads the clock inside the VM"
 #endif
@@ -164,83 +164,6 @@ LUAU_DYNAMIC_FASTFLAGVARIABLE(LuauGcHeapShrinkFix, false)
             reallymarkobject(g, obj2gco(t)); \
     }
 
-#ifdef LUAI_GCMETRICS
-static void recordGcStateStep(global_State* g, int startgcstate, double seconds, bool assist, uint64_t work)
-{
-    switch (startgcstate)
-    {
-    case GCSpause:
-        // record root mark time if we have switched to next state
-        if (g->gcstate == GCSpropagate)
-        {
-            g->gcmetrics.currcycle.marktime += seconds;
-
-            if (assist)
-                g->gcmetrics.currcycle.markassisttime += seconds;
-        }
-        break;
-    case GCSpropagate:
-    case GCSpropagateagain:
-        g->gcmetrics.currcycle.marktime += seconds;
-        g->gcmetrics.currcycle.markwork += work;
-
-        if (assist)
-            g->gcmetrics.currcycle.markassisttime += seconds;
-        break;
-    case GCSatomic:
-        g->gcmetrics.currcycle.atomictime += seconds;
-        break;
-    case GCSsweep:
-        g->gcmetrics.currcycle.sweeptime += seconds;
-        g->gcmetrics.currcycle.sweepwork += work;
-
-        if (assist)
-            g->gcmetrics.currcycle.sweepassisttime += seconds;
-        break;
-    default:
-        LUAU_ASSERT(!"Unexpected GC state");
-    }
-
-    if (assist)
-    {
-        g->gcmetrics.stepassisttimeacc += seconds;
-        g->gcmetrics.currcycle.assistwork += work;
-    }
-    else
-    {
-        g->gcmetrics.stepexplicittimeacc += seconds;
-        g->gcmetrics.currcycle.explicitwork += work;
-    }
-}
-
-static double recordGcDeltaTime(double& timer)
-{
-    double now = lua_clock();
-    double delta = now - timer;
-    timer = now;
-    return delta;
-}
-
-static void startGcCycleMetrics(global_State* g)
-{
-    g->gcmetrics.currcycle.starttimestamp = lua_clock();
-    g->gcmetrics.currcycle.pausetime = g->gcmetrics.currcycle.starttimestamp - g->gcmetrics.lastcycle.endtimestamp;
-}
-
-static void finishGcCycleMetrics(global_State* g)
-{
-    g->gcmetrics.currcycle.endtimestamp = lua_clock();
-    g->gcmetrics.currcycle.endtotalsizebytes = g->totalbytes;
-
-    g->gcmetrics.completedcycles++;
-    g->gcmetrics.lastcycle = g->gcmetrics.currcycle;
-    g->gcmetrics.currcycle = GCCycleMetrics();
-
-    g->gcmetrics.currcycle.starttotalsizebytes = g->totalbytes;
-    g->gcmetrics.currcycle.heaptriggersizebytes = g->GCthreshold;
-}
-#endif
-
 static void removeentry(LuaNode* n)
 {
     LUAU_ASSERT(ttisnil(gval(n)));
@@ -306,11 +229,6 @@ static void reallymarkobject(global_State* g, GCObject* o)
         gco2th(o)->gclist = g->gray;
         g->gray = o;
         break;
-    }
-    case LUA_TVECTOR:
-    {
-        gray2black(o); // vectors are never gray
-        return;
     }
     // moo: vec3, quat and transform hold no references, so they turn black directly like a string
     // (docs/history/layer3b/moo-v2-l3b-vec3-object.md, decision 6)
@@ -873,9 +791,6 @@ static void freeobj(lua_State* L, GCObject* o, lua_Page* page)
     case LUA_TUSERDATA:
         luaU_freeudata(L, gco2u(o), page);
         break;
-    case LUA_TVECTOR:
-        luaVec_freevector(L, gco2vec(o), page);
-        break;
     case LUA_TBUFFER:
         luaB_freebuffer(L, gco2buf(o), page);
         break;
@@ -1204,18 +1119,10 @@ static uint64_t atomic(lua_State* L)
 
     uint64_t work = 0;
 
-#ifdef LUAI_GCMETRICS
-    double currts = lua_clock();
-#endif
-
     // remark occasional upvalues of (maybe) dead threads
     work += remarkupvals(g);
     // traverse objects caught by write barrier and by 'remarkupvals'
     work += propagateall(g);
-
-#ifdef LUAI_GCMETRICS
-    g->gcmetrics.currcycle.atomictimeupval += recordGcDeltaTime(currts);
-#endif
 
     // remark weak tables
     g->gray = g->weak;
@@ -1236,18 +1143,10 @@ static uint64_t atomic(lua_State* L)
 
     work += propagateall(g);
 
-#ifdef LUAI_GCMETRICS
-    g->gcmetrics.currcycle.atomictimeweak += recordGcDeltaTime(currts);
-#endif
-
     // remark gray again
     g->gray = g->grayagain;
     g->grayagain = NULL;
     work += propagateall(g);
-
-#ifdef LUAI_GCMETRICS
-    g->gcmetrics.currcycle.atomictimegray += recordGcDeltaTime(currts);
-#endif
 
     // fixed-point algorithm for embedder references
     if (FFlag::LuauGcTraceUdata && g->embeddergc)
@@ -1260,25 +1159,12 @@ static uint64_t atomic(lua_State* L)
         }
     }
 
-#ifdef LUAI_GCMETRICS
-    if (FFlag::LuauGcTraceUdata)
-        g->gcmetrics.currcycle.atomictimeembedder += recordGcDeltaTime(currts);
-#endif
-
     // remove collected objects from weak tables
     work += cleartable(L, g->weak);
     g->weak = NULL;
 
-#ifdef LUAI_GCMETRICS
-    g->gcmetrics.currcycle.atomictimeclear += recordGcDeltaTime(currts);
-#endif
-
     // close orphaned live upvalues of dead threads and clear dead upvalues
     work += clearupvals(L);
-
-#ifdef LUAI_GCMETRICS
-    g->gcmetrics.currcycle.atomictimeupval += recordGcDeltaTime(currts);
-#endif
 
     // flip current white
     g->currentwhite = cast_byte(otherwhite(g));
@@ -1362,9 +1248,6 @@ static uint64_t gcstep(lua_State* L, uint64_t limit)
 
         if (!g->gray)
         {
-#ifdef LUAI_GCMETRICS
-            g->gcmetrics.currcycle.propagatework = g->gcmetrics.currcycle.explicitwork + g->gcmetrics.currcycle.assistwork;
-#endif
 
             // perform one iteration over 'gray again' list
             g->gray = g->grayagain;
@@ -1383,10 +1266,6 @@ static uint64_t gcstep(lua_State* L, uint64_t limit)
 
         if (!g->gray) // no more `gray' objects
         {
-#ifdef LUAI_GCMETRICS
-            g->gcmetrics.currcycle.propagateagainwork =
-                g->gcmetrics.currcycle.explicitwork + g->gcmetrics.currcycle.assistwork - g->gcmetrics.currcycle.propagatework;
-#endif
 
             g->gcstate = GCSatomic;
         }
@@ -1394,10 +1273,6 @@ static uint64_t gcstep(lua_State* L, uint64_t limit)
     }
     case GCSatomic:
     {
-#ifdef LUAI_GCMETRICS
-        g->gcmetrics.currcycle.atomicstarttimestamp = lua_clock();
-        g->gcmetrics.currcycle.atomicstarttotalsizebytes = g->totalbytes;
-#endif
 
         g->gcstats.atomicstarttotalsizebytes = g->totalbytes;
 
@@ -1515,15 +1390,8 @@ uint64_t luaC_step(lua_State* L, bool assist)
     if (g->gcstate == GCSpause)
         g->gcstats.starttotalsizebytes = g->totalbytes;
 
-#ifdef LUAI_GCMETRICS
-    if (g->gcstate == GCSpause)
-        startGcCycleMetrics(g);
-
-    double lasttimestamp = lua_clock();
-#endif
-
     // if allocations outpace the GC to require an assist, adjust step size to cover the difference
-    if ((FFlag::LuauBackedgeHeapCheck || LUA_VECTOR_DOUBLE == 1) && assist)
+    if (FFlag::LuauBackedgeHeapCheck && assist)
     {
         uint64_t need = debt * g->gcstepmul / 100;
 
@@ -1534,10 +1402,6 @@ uint64_t luaC_step(lua_State* L, bool assist)
     int lastgcstate = g->gcstate;
 
     uint64_t work = gcstep(L, lim);
-
-#ifdef LUAI_GCMETRICS
-    recordGcStateStep(g, lastgcstate, lua_clock() - lasttimestamp, assist, work);
-#endif
 
     uint64_t actualstepsize = work * 100 / g->gcstepmul;
 
@@ -1553,9 +1417,6 @@ uint64_t luaC_step(lua_State* L, bool assist)
         g->gcstats.heapgoalsizebytes = heapgoal;
         g->gcstats.endtotalsizebytes = g->totalbytes;
 
-#ifdef LUAI_GCMETRICS
-        finishGcCycleMetrics(g);
-#endif
     }
     else
     {
@@ -1574,11 +1435,6 @@ uint64_t luaC_step(lua_State* L, bool assist)
 void luaC_fullgc(lua_State* L)
 {
     global_State* g = L->global;
-
-#ifdef LUAI_GCMETRICS
-    if (g->gcstate == GCSpause)
-        startGcCycleMetrics(g);
-#endif
 
     if (keepinvariant(g))
     {
@@ -1605,11 +1461,6 @@ void luaC_fullgc(lua_State* L)
         LUAU_ASSERT(upisopen(uv));
         uv->markedopen = 0;
     }
-
-#ifdef LUAI_GCMETRICS
-    finishGcCycleMetrics(g);
-    startGcCycleMetrics(g);
-#endif
 
     // run a full collection cycle
     markroot(L);
@@ -1641,9 +1492,6 @@ void luaC_fullgc(lua_State* L)
         g->gcstats.endtotalsizebytes = g->totalbytes;
     }
 
-#ifdef LUAI_GCMETRICS
-    finishGcCycleMetrics(g);
-#endif
 }
 
 void luaC_barrierf(lua_State* L, GCObject* o, GCObject* v)

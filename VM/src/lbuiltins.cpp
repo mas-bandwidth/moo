@@ -12,23 +12,16 @@
 
 #include "fixed/fixed_math.h"
 
-#include <math.h>
 #include <string.h>
 
 #ifdef _MSC_VER
 #include <intrin.h>
 #endif
 
-// moo: no fastcall chosen by CPU features (the SSE4.1 floor, ceil and round): one code path everywhere
+// moo: no fastcall chosen by CPU features: Luau's SSE4.1 floor, ceil and round computed on doubles and are removed;
+// one code path everywhere
 #undef LUAU_TARGET_SSE41
 
-#ifdef LUAU_TARGET_SSE41
-#include <smmintrin.h>
-
-#ifndef _MSC_VER
-#include <cpuid.h> // on MSVC this comes from intrin.h
-#endif
-#endif
 
 // moo: the math fastcalls call lmathlib.cpp's definitions, so a fastcall and the library give the same bits
 fixed_t moo_math_sin(fixed_t radians);
@@ -1480,7 +1473,9 @@ static int luauF_writeinteger(lua_State* L, StkId res, TValue* arg0, int nresult
     return -1;
 }
 
-template<typename T>
+// moo: Bits is the IEEE-754 bit pattern's storage, uint32_t for binary32 and uint64_t for binary64; no C float is read
+// or written (docs/DESIGN.md "Boundary")
+template<typename Bits>
 static int luauF_readfp(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
 {
 #if !defined(LUAU_BIG_ENDIAN)
@@ -1489,19 +1484,16 @@ static int luauF_readfp(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
     {
         int offset;
         luai_num2int(offset, nvalue(args));
-        if (checkoutofbounds(offset, bufvalue(arg0)->len, sizeof(T)))
+        if (checkoutofbounds(offset, bufvalue(arg0)->len, sizeof(Bits)))
             return -1;
 
-        T val;
-#ifdef _MSC_VER
-        // avoid memcpy path on MSVC because it results in integer stack copy + floating-point ops on stack
-        val = *(T*)((char*)bufvalue(arg0)->data + unsigned(offset));
-#else
-        memcpy(&val, (char*)bufvalue(arg0)->data + unsigned(offset), sizeof(T));
-#endif
+        Bits val;
+        memcpy(&val, (char*)bufvalue(arg0)->data + unsigned(offset), sizeof(Bits));
+
         // moo: the boundary rule, as buffer.readf32/readf64; any status but OK falls back so the library raises
         int64_t out = 0;
-        if (moo_numfromdouble(double(val), &out) != 0)
+        int status = sizeof(Bits) == sizeof(uint32_t) ? moo_numfromfloatbits(uint32_t(val), &out) : moo_numfromdoublebits(uint64_t(val), &out);
+        if (status != 0)
             return -1;
         setnvalue(res, out);
         return 1;
@@ -1511,7 +1503,7 @@ static int luauF_readfp(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
     return -1;
 }
 
-template<typename T>
+template<typename Bits>
 static int luauF_writefp(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
 {
 #if !defined(LUAU_BIG_ENDIAN)
@@ -1520,28 +1512,13 @@ static int luauF_writefp(lua_State* L, StkId res, TValue* arg0, int nresults, St
     {
         int offset;
         luai_num2int(offset, nvalue(args));
-        if (checkoutofbounds(offset, bufvalue(arg0)->len, sizeof(T)))
+        if (checkoutofbounds(offset, bufvalue(arg0)->len, sizeof(Bits)))
             return -1;
 
         // moo: the boundary rule, as buffer.writef32/writef64
         fixed_t raw = nvalue(args + 1);
-        T val;
-        if (sizeof(T) == sizeof(float))
-        {
-            uint32_t v = moo_numtofloatbits(raw);
-            memcpy(&val, &v, sizeof(v));
-        }
-        else
-        {
-            uint64_t v = moo_numtodoublebits(raw);
-            memcpy(&val, &v, sizeof(v));
-        }
-#ifdef _MSC_VER
-        // avoid memcpy path on MSVC because it results in integer stack copy + floating-point ops on stack
-        *(T*)((char*)bufvalue(arg0)->data + unsigned(offset)) = val;
-#else
-        memcpy((char*)bufvalue(arg0)->data + unsigned(offset), &val, sizeof(T));
-#endif
+        Bits val = sizeof(Bits) == sizeof(uint32_t) ? Bits(moo_numtofloatbits(raw)) : Bits(moo_numtodoublebits(raw));
+        memcpy((char*)bufvalue(arg0)->data + unsigned(offset), &val, sizeof(Bits));
         return 0;
     }
 #endif
@@ -2329,74 +2306,6 @@ static int luauF_missing(lua_State* L, StkId res, TValue* arg0, int nresults, St
     return -1;
 }
 
-#ifdef LUAU_TARGET_SSE41
-template<int Rounding>
-LUAU_TARGET_SSE41 inline double roundsd_sse41(double v)
-{
-    __m128d av = _mm_set_sd(v);
-    __m128d rv = _mm_round_sd(av, av, Rounding | _MM_FROUND_NO_EXC);
-    return _mm_cvtsd_f64(rv);
-}
-
-LUAU_TARGET_SSE41 static int luauF_floor_sse41(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
-{
-    if (nparams >= 1 && nresults <= 1 && ttisnumber(arg0))
-    {
-        double a1 = nvalue(arg0);
-        setnvalue(res, roundsd_sse41<_MM_FROUND_TO_NEG_INF>(a1));
-        return 1;
-    }
-
-    return -1;
-}
-
-LUAU_TARGET_SSE41 static int luauF_ceil_sse41(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
-{
-    if (nparams >= 1 && nresults <= 1 && ttisnumber(arg0))
-    {
-        double a1 = nvalue(arg0);
-        setnvalue(res, roundsd_sse41<_MM_FROUND_TO_POS_INF>(a1));
-        return 1;
-    }
-
-    return -1;
-}
-
-LUAU_TARGET_SSE41 static int luauF_round_sse41(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
-{
-    if (nparams >= 1 && nresults <= 1 && ttisnumber(arg0))
-    {
-        double a1 = nvalue(arg0);
-        // roundsd only supports bankers rounding natively, so we need to emulate rounding by using truncation
-        // offset is prevfloat(0.5), which is important so that we round prevfloat(0.5) to 0.
-        const double offset = 0.49999999999999994;
-
-        __m128d va1 = _mm_set_sd(a1);
-        __m128d sign = _mm_and_pd(va1, _mm_set_sd(-0.0));
-        __m128d off = _mm_or_pd(_mm_set_sd(offset), sign);
-        __m128d sum = _mm_add_sd(va1, off);
-        __m128d result = _mm_round_sd(sum, sum, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
-        setnvalue(res, _mm_cvtsd_f64(result));
-        return 1;
-    }
-
-    return -1;
-}
-
-static bool luau_hassse41()
-{
-    int cpuinfo[4] = {};
-#ifdef _MSC_VER
-    __cpuid(cpuinfo, 1);
-#else
-    __cpuid(1, cpuinfo[0], cpuinfo[1], cpuinfo[2], cpuinfo[3]);
-#endif
-
-    // We require SSE4.1 support for ROUNDSD
-    // https://en.wikipedia.org/wiki/CPUID#EAX=1:_Processor_Info_and_Feature_Bits
-    return (cpuinfo[2] & (1 << 19)) != 0;
-}
-#endif
 
 const luau_FastFunction luauF_table[256] = {
     NULL,
@@ -2408,22 +2317,14 @@ const luau_FastFunction luauF_table[256] = {
     luauF_atan2,
     luauF_atan,
 
-#ifdef LUAU_TARGET_SSE41
-    luau_hassse41() ? luauF_ceil_sse41 : luauF_ceil,
-#else
     luauF_ceil,
-#endif
 
     luauF_cosh,
     luauF_cos,
     luauF_deg,
     luauF_exp,
 
-#ifdef LUAU_TARGET_SSE41
-    luau_hassse41() ? luauF_floor_sse41 : luauF_floor,
-#else
     luauF_floor,
-#endif
 
     luauF_fmod,
     luauF_frexp,
@@ -2467,11 +2368,7 @@ const luau_FastFunction luauF_table[256] = {
     luauF_clamp,
     luauF_sign,
 
-#ifdef LUAU_TARGET_SSE41
-    luau_hassse41() ? luauF_round_sse41 : luauF_round,
-#else
     luauF_round,
-#endif
 
     luauF_rawset,
     luauF_rawget,
@@ -2509,10 +2406,10 @@ const luau_FastFunction luauF_table[256] = {
     luauF_readinteger<int32_t>,
     luauF_readinteger<uint32_t>,
     luauF_writeinteger<uint32_t>,
-    luauF_readfp<float>,
-    luauF_writefp<float>,
-    luauF_readfp<double>,
-    luauF_writefp<double>,
+    luauF_readfp<uint32_t>,
+    luauF_writefp<uint32_t>,
+    luauF_readfp<uint64_t>,
+    luauF_writefp<uint64_t>,
 
     // moo: nor the other vector LBFs
     luauF_missing,

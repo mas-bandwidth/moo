@@ -137,14 +137,10 @@
 #define LUA_VECTOR_SIZE 3 // must be 3 or 4
 #endif
 
-#ifndef LUA_VECTOR_DOUBLE
-#define LUA_VECTOR_DOUBLE 0
-#endif
-
-#if LUA_VECTOR_DOUBLE == 1
-#define LUA_VECTOR_TYPE double
-#else
-#define LUA_VECTOR_TYPE float
+// moo: Luau's float vector is removed, with its component type: moo has no floating point (docs/DESIGN.md, "Boundary").
+// LUA_VECTOR_SIZE stays because it sizes TValue's extra words, which moo's own types use.
+#if defined(LUA_VECTOR_DOUBLE) && LUA_VECTOR_DOUBLE != 0
+#error "moo: LUA_VECTOR_DOUBLE is a float vector, and moo has no floating point"
 #endif
 
 #define LUA_EXTRA_SIZE (LUA_VECTOR_SIZE - 2)

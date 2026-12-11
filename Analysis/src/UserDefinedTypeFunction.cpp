@@ -5,7 +5,7 @@
 #include "Luau/IterativeTypeFunctionTypeVisitor.h"
 #include "Luau/Normalize.h"
 #include "Luau/StringUtils.h"
-#include "Luau/TimeTrace.h"
+#include "Luau/AnalysisClock.h"
 #include "Luau/TypeFunctionError.h"
 #include "Luau/UserDefinedTypeFunction.h"
 #include "Luau/VisitType.h"

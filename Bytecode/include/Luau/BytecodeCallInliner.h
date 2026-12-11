@@ -6,8 +6,8 @@
 #include "Luau/DenseHash.h"
 
 #include <algorithm>
-#include <unordered_map>
-#include <unordered_set>
+#include <map>
+#include <set>
 
 namespace Luau
 {
@@ -34,8 +34,9 @@ struct CallInliner
     uint32_t callerFeedbackSlotSizeBeforeInline = 0;
 
     std::vector<BcOp> returnOps;
-    std::unordered_set<BcOp, BcOpHash> callProjections;
-    std::unordered_map<BcOp, std::vector<BcOp>, BcOpHash> varArgMoves;
+    // moo: ordered containers (BcOpLess in BytecodeGraph.h says why)
+    std::set<BcOp, BcOpLess> callProjections;
+    std::map<BcOp, std::vector<BcOp>, BcOpLess> varArgMoves;
     std::vector<std::pair<BcOp, BcOp>> returnSites;
     // memoizes target-phi -> caller-phi so a target phi referenced both in a block's phi list and as
     // another phi's operand maps to a single caller phi. Without this, the operand reference would get

@@ -2,7 +2,6 @@
 #include "Luau/Sccp.h"
 #include "Luau/BytecodeGraph.h"
 
-#include <cmath>
 
 namespace Luau
 {

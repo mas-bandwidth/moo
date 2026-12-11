@@ -12,7 +12,7 @@
 #include <list>
 #include <optional>
 #include <vector>
-#include <unordered_map>
+#include <map>
 
 #include <stdint.h>
 #include <string.h>
@@ -87,6 +87,18 @@ struct BcOp
 
 static_assert(sizeof(BcOp) == 4);
 
+// moo: an ordered key for std::map and std::set. libc++'s unordered containers compute their load factor in float, inline,
+// so moo's compiler keys its maps by order instead: integer only, and the same iteration order on every platform.
+struct BcOpLess
+{
+    bool operator()(const BcOp& a, const BcOp& b) const
+    {
+        if (a.kind != b.kind)
+            return uint32_t(a.kind) < uint32_t(b.kind);
+        return a.index < b.index;
+    }
+};
+
 struct BcOpHash
 {
     size_t operator()(const BcOp& p) const
@@ -97,7 +109,7 @@ struct BcOpHash
     }
 };
 
-using RegMap = std::unordered_map<BcOp, Reg, BcOpHash>;
+using RegMap = std::map<BcOp, Reg, BcOpLess>;
 
 enum class BcImmKind : uint8_t
 {
@@ -140,8 +152,6 @@ enum class BcVmConstKind : uint8_t
     Nil,
     Boolean,
     Number,
-    Vectorf,
-    Vectord,
     String,
     Import,
     Table,
@@ -158,8 +168,6 @@ struct BcVmConst
     {
         bool valueBoolean;
         int64_t valueNumber; // moo: the raw Q48.16 value (docs/DESIGN.md "Literals")
-        float valueVectorf[4];
-        double valueVectord[4];
         std::string_view valueString;
         uint32_t valueImport;
         uint32_t valueTable;
@@ -189,14 +197,6 @@ struct BcVmConst
 
         case BcVmConstKind::Number:
             return valueNumber == rhs.valueNumber;
-
-        case BcVmConstKind::Vectorf:
-            return valueVectorf[0] == rhs.valueVectorf[0] && valueVectorf[1] == rhs.valueVectorf[1] && valueVectorf[2] == rhs.valueVectorf[2] &&
-                   valueVectorf[3] == rhs.valueVectorf[3];
-
-        case BcVmConstKind::Vectord:
-            return valueVectord[0] == rhs.valueVectord[0] && valueVectord[1] == rhs.valueVectord[1] && valueVectord[2] == rhs.valueVectord[2] &&
-                   valueVectord[3] == rhs.valueVectord[3];
 
         case BcVmConstKind::String:
             return valueString == rhs.valueString;
@@ -753,12 +753,6 @@ inline BcOp addVmConstNumberRaw(CompTimeBcFunction& func, int64_t value)
     constant.kind = BcVmConstKind::Number;
     constant.valueNumber = value;
     return func.addConst(constant);
-}
-
-// moo: a double converts once, by the boundary rule (BytecodeBuilder::mooNumberFromDouble, docs/DESIGN.md "Boundary")
-inline BcOp addVmConstNumber(CompTimeBcFunction& func, double value)
-{
-    return addVmConstNumberRaw(func, BytecodeBuilder::mooNumberFromDouble(value));
 }
 
 std::optional<CompTimeBcFunction> fromFunctionBytecode(std::string bytecode, std::vector<std::string_view>& strings);

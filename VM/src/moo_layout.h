@@ -28,7 +28,6 @@ struct LuaTable;
 struct TString;
 struct Udata;
 struct LuauBuffer;
-struct LuauVector;
 struct Proto;
 struct LocVar;
 struct UpVal;
@@ -77,7 +76,6 @@ MOO_CANONICAL(int32_t, 4);
 MOO_CANONICAL(uint32_t, 4); // Instruction
 MOO_CANONICAL(lua_TValue, 16);
 MOO_CANONICAL(LuaNode, 32);
-MOO_CANONICAL(LuauVector, 24);
 MOO_CANONICAL(FeedbackVectorSlot, 16);
 MOO_CANONICAL(MooVec3, 40);
 MOO_CANONICAL(MooQuat, 48);

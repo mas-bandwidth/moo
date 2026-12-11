@@ -216,27 +216,31 @@ inline bool moo_numtoint(fixed_t a, int* out)
     return true;
 }
 
-// The boundary rule (docs/DESIGN.md "Boundary"): a double in, the nearest Q48.16, ties to even, decoded from the IEEE
-// bits in integer arithmetic. Returns 0 (ok), 1 (NaN), 2 (infinite) or 3 (out of range); writes *out only on 0.
-inline int moo_numfromdouble(double x, int64_t* out)
+// The boundary rule (docs/DESIGN.md "Boundary"): the bit pattern of an IEEE-754 value in, the nearest Q48.16, ties to
+// even, decoded in integer arithmetic. `width` is the format's width and `bits` its significand bits, the implicit one
+// included (binary64: 64, 53; binary32: 32, 24). Returns 0 (ok), 1 (NaN), 2 (infinite) or 3 (out of range); writes
+// *out only on 0. No floating point type or instruction is involved: the host hands over bits.
+inline int moo_numfromieeebits(uint64_t value, int bits, int width, int64_t* out)
 {
-    uint64_t bits;
-    memcpy(&bits, &x, sizeof(bits));
+    int fraction = bits - 1;
+    int exponentBits = width - bits;
+    int exponentMax = (1 << exponentBits) - 1;
+    int bias = (1 << (exponentBits - 1)) - 1;
 
-    bool negative = (bits >> 63) != 0;
-    int exponent = int((bits >> 52) & 0x7ff);
-    uint64_t mantissa = bits & ((uint64_t(1) << 52) - 1);
+    bool negative = ((value >> (width - 1)) & 1) != 0;
+    int exponent = int((value >> fraction) & uint64_t(exponentMax));
+    uint64_t mantissa = value & ((uint64_t(1) << fraction) - 1);
 
-    if (exponent == 0x7ff)
+    if (exponent == exponentMax)
         return mantissa ? 1 : 2;
 
     if (exponent == 0)
         exponent = 1; // subnormal: no implicit bit
     else
-        mantissa |= uint64_t(1) << 52;
+        mantissa |= uint64_t(1) << fraction;
 
-    // x = mantissa * 2^(exponent - 1075), so the raw value is mantissa * 2^(exponent - 1075 + 16)
-    int shift = exponent - 1059;
+    // x = mantissa * 2^(exponent - bias - fraction), so the raw value is mantissa * 2^(exponent - bias - fraction + 16)
+    int shift = exponent - bias - fraction + MOO_NUMBER_FRACTION_BITS;
     uint64_t magnitude;
 
     if (mantissa == 0)
@@ -259,10 +263,17 @@ inline int moo_numfromdouble(double x, int64_t* out)
     return 0;
 }
 
-// float to double is exact, so a float takes the double rule
-inline int moo_numfromfloat(float x, int64_t* out)
+// binary64 bits in (moo.h moo_fromdoublebits)
+inline int moo_numfromdoublebits(uint64_t value, int64_t* out)
 {
-    return moo_numfromdouble(double(x), out);
+    return moo_numfromieeebits(value, 53, 64, out);
+}
+
+// binary32 bits in (moo.h moo_fromfloatbits). Widening binary32 to binary64 is exact, so decoding the binary32 bits
+// directly gives the same raw value as widening first: one rule for both widths.
+inline int moo_numfromfloatbits(uint32_t value, int64_t* out)
+{
+    return moo_numfromieeebits(value, 24, 32, out);
 }
 
 // The boundary rule out: the IEEE-754 bits nearest raw / 2^16, ties to even, in integer arithmetic, for a format
@@ -292,35 +303,14 @@ inline uint64_t moo_numtoieeebits(fixed_t raw, int bits, int width)
     return sign << (width - 1) | uint64_t(e + bias) << (bits - 1) | (significand - (uint64_t(1) << (bits - 1)));
 }
 
-// binary32 bits: moo_tofloat, buffer.writef32 and string.pack's float
+// binary32 bits: moo_tofloatbits, buffer.writef32 and string.pack's float
 inline uint32_t moo_numtofloatbits(fixed_t raw)
 {
     return uint32_t(moo_numtoieeebits(raw, 24, 32));
 }
 
-// binary64 bits: moo_todouble, buffer.writef64 and string.pack's double
+// binary64 bits: moo_todoublebits, buffer.writef64 and string.pack's double
 inline uint64_t moo_numtodoublebits(fixed_t raw)
 {
     return moo_numtoieeebits(raw, 53, 64);
-}
-
-// the nearest double (moo.h moo_todouble)
-inline double moo_numtodouble(fixed_t raw)
-{
-    uint64_t bits = moo_numtodoublebits(raw);
-    double d;
-    memcpy(&d, &bits, sizeof(d));
-    return d;
-}
-
-// the nearest Q48.16 to a double (moo.h moo_fromdouble): NaN gives 0, an infinity or out-of-range value saturates
-inline fixed_t moo_numfromdoublevalue(double x)
-{
-    int64_t out = 0;
-    int kind = moo_numfromdouble(x, &out);
-    if (kind == 0)
-        return out;
-    if (kind == 1)
-        return 0;
-    return x < 0 ? MOO_NUMBER_MIN : MOO_NUMBER_MAX;
 }
