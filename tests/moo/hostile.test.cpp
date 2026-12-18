@@ -91,4 +91,26 @@ TEST_CASE("DeclarationWithABrokenCharacter")
     }
 }
 
+// A declaration and a type keep no list of attribute lists for the syntax tree. Without the repair the parser wrote
+// to the missing one.
+TEST_CASE("AttributeListWithSyntaxTree")
+{
+    for (const char* source : {
+             "declare extern type A with @[checked] function f() end",
+             "declare extern type A with @[checked, native] function f() end",
+             "declare extern type A with @[] function f() end",
+             "declare x: @[checked] () -> ()",
+             "declare x: @[deprecated { use = \"y\" }, checked] () -> ()",
+             "declare x: @[] () -> ()",
+             "@[checked] local function f() end",
+         })
+    {
+        Luau::Allocator allocator;
+        Luau::AstNameTable names(allocator);
+        Luau::ParseResult result = parseDeclaration(source, allocator, names);
+        CHECK_MESSAGE(result.root != nullptr, source);
+        CHECK_MESSAGE(result.cstNodeMap.size() > 0, source);
+    }
+}
+
 TEST_SUITE_END();

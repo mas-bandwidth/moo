@@ -1184,9 +1184,8 @@ void Parser::parseAttrList(TempVector<AstAttr*>& attributes, TempVector<CstAttrL
 
     bool closingBracketFound = expectMatchAndConsume(']', open);
 
-    if (options.storeCstData)
+    if (options.storeCstData && cstAttrLists)
     {
-        LUAU_ASSERT(cstAttrLists);
         cstAttrLists->push_back(allocator.alloc<CstAttrList>(
             open.location.begin, closingBracketFound ? lexer.previousLocation().begin : Position::missing(), copy(commaPositions)
         ));
