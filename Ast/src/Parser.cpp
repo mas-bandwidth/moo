@@ -1891,14 +1891,18 @@ AstStat* Parser::parseDeclaration(const Location& start, const AstArray<AstAttr*
     // global variable declaration whose name is `class`, not as a malformed class declaration. This allows
     // us to support a global table like string/math/bit32 called `class`. CLI-203833 tracks the work to actually
     // remove support for `declare class X [extends Y]` syntax.
-    else if (AstName(lexer.current().name) == "extern")
+    else if (lexer.current().type == Lexeme::Name && AstName(lexer.current().name) == "extern")
     {
         if (AstName(lexer.current().name) == "extern")
         {
             nextLexeme();
-            if (AstName(lexer.current().name) != "type")
+            if (lexer.current().type != Lexeme::Name || AstName(lexer.current().name) != "type")
                 return reportStatError(
-                    lexer.current().location, {}, {}, "Expected `type` keyword after `extern`, but got %s instead", lexer.current().name
+                    lexer.current().location,
+                    {},
+                    {},
+                    "Expected `type` keyword after `extern`, but got %s instead",
+                    (lexer.current().type == Lexeme::Name ? std::string(lexer.current().name) : lexer.current().toString()).c_str()
                 );
         }
 
@@ -1908,17 +1912,17 @@ AstStat* Parser::parseDeclaration(const Location& start, const AstArray<AstAttr*
         Name className = parseName("type name");
         std::optional<AstName> superName = std::nullopt;
 
-        if (AstName(lexer.current().name) == "extends")
+        if (lexer.current().type == Lexeme::Name && AstName(lexer.current().name) == "extends")
         {
             nextLexeme();
             superName = parseName("supertype name").name;
         }
 
-        if (AstName(lexer.current().name) != "with")
+        if (lexer.current().type != Lexeme::Name || AstName(lexer.current().name) != "with")
             report(
                 lexer.current().location,
                 "Expected `with` keyword before listing properties of the external type, but got %s instead",
-                lexer.current().name
+                (lexer.current().type == Lexeme::Name ? std::string(lexer.current().name) : lexer.current().toString()).c_str()
             );
         else
             nextLexeme();

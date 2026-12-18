@@ -36,6 +36,7 @@ Hostile input:
 
 - `bit32` shifts, rotates and fields take any integer: `bit32.extract(1, 4294967296, 1)` with constant arguments was
   folded to field 0 and is refused now, and -2147483648 and 2147483647 no longer overflow a signed integer;
+- a declaration file with a broken character after `declare`, `extern` or `type` is a parse error; it crashed the parser;
 
 ## v1.4.0 — 2026-11-27
 

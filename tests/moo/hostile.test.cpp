@@ -70,4 +70,25 @@ TEST_CASE("Bit32ExtremeArguments")
     }
 }
 
+static Luau::ParseResult parseDeclaration(const std::string& source, Luau::Allocator& allocator, Luau::AstNameTable& names)
+{
+    Luau::ParseOptions options;
+    options.allowDeclarationSyntax = true;
+    options.storeCstData = true;
+    return Luau::Parser::parse(source.data(), source.size(), names, allocator, options);
+}
+
+// A broken character's token holds its code point where a name's holds a pointer. Without the repair these crash.
+TEST_CASE("DeclarationWithABrokenCharacter")
+{
+    for (const char* source : {"declare \xC3\xA9", "declare extern \xC3\xA9", "declare extern type A \xC3\xA9", "declare extern type A extends B \xC3\xA9"})
+    {
+        Luau::Allocator allocator;
+        Luau::AstNameTable names(allocator);
+        Luau::ParseResult result = parseDeclaration(source, allocator, names);
+        CHECK_MESSAGE(result.root != nullptr, source);
+        CHECK_MESSAGE(!result.errors.empty(), source);
+    }
+}
+
 TEST_SUITE_END();

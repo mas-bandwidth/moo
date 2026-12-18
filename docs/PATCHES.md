@@ -93,7 +93,7 @@ edits them, except where a row above records the seam.
 |---|---|
 | `Ast/include/Luau/Ast.h` | a number literal carries its raw Q48.16 value and the parser's out-of-range and below-resolution results (DESIGN.md "Literals"). |
 | `Ast/src/Ast.cpp` | a node built from a double keeps that double and takes the nearest raw value through the saturating bridge (DESIGN.md "Literals", "Boundary"). |
-| `Ast/src/Parser.cpp` | the parser reads a decimal literal as an exact rational rounded once to Q48.16, refuses an integer literal, and reports out of range and below resolution (DESIGN.md "Literals", "integer"). |
+| `Ast/src/Parser.cpp` | the parser reads a decimal literal as an exact rational rounded once to Q48.16, refuses an integer literal, and reports out of range and below resolution (DESIGN.md "Literals", "integer"); a declaration reads a token's name only when the token is a name (DESIGN.md "Hostile input"). |
 | `Ast/src/Allocator.cpp` | block alignment by `int64_t`, not `double` (DESIGN.md "Zero floating point"). |
 | `Ast/src/PrettyPrinter.cpp` | a number prints by moo's exact formatter from its raw value; no double (DESIGN.md "Zero floating point"). |
 
