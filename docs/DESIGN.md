@@ -955,6 +955,12 @@ Each is detailed, with file and line, in [DETERMINISM.md](DETERMINISM.md):
   `tests/moo/coroutines.test.cpp`. The TLA+ model of their resume/yield/close/error
   states is `tla/Coroutines.tla`.
 
+## Hostile input
+
+Whatever a script or a declaration file holds, the VM, the compiler and the parser answer with a value or an error, with
+no undefined behaviour in C++ on the way. Luau's own code did not hold to that in a few places. moo repairs each where it
+is, in a small patch that merges on, with a case in `tests/moo/hostile.test.cpp`.
+
 ## Tests
 
 moo's own tests are organised by subject, never by the work that added them. Each subject has

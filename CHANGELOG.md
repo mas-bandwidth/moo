@@ -32,6 +32,11 @@ The compiler's output is unchanged.
 `extern/fixed` moves to fixed main after #74: the square-root seed is integer, so `FIX_SQRT_SEED`, the last floating
 point in moo's built code, is gone. Every result is bit-identical (the frozen determinism hashes hold).
 
+Hostile input:
+
+- `bit32` shifts, rotates and fields take any integer: `bit32.extract(1, 4294967296, 1)` with constant arguments was
+  folded to field 0 and is refused now, and -2147483648 and 2147483647 no longer overflow a signed integer;
+
 ## v1.4.0 — 2026-11-27
 
 Cut from 9b6b3084f655fd546e13cfca4ffad5f74c2e66b9. 12 pull requests since v1.3.0.

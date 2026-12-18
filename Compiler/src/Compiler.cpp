@@ -1456,12 +1456,12 @@ struct Compiler
             Constant fc = getConstant(expr->args.data[1]);
             Constant wc = getConstant(expr->args.data[2]);
 
-            int fi = fc.type == Constant::Type_Number ? int(moo_numtrunc(fc.valueNumber)) : -1;
-            int wi = wc.type == Constant::Type_Number ? int(moo_numtrunc(wc.valueNumber)) : -1;
+            int64_t fi = fc.type == Constant::Type_Number ? moo_numtrunc(fc.valueNumber) : -1;
+            int64_t wi = wc.type == Constant::Type_Number ? moo_numtrunc(wc.valueNumber) : -1;
 
-            if (fi >= 0 && wi > 0 && fi + wi <= 32)
+            if (fi >= 0 && fi < 32 && wi > 0 && wi <= 32 - fi)
             {
-                int fwp = fi | ((wi - 1) << 5);
+                int fwp = int(fi) | (int(wi - 1) << 5);
                 int32_t cid = bytecode.addConstantNumberRaw(moo_numfromint(fwp));
                 if (cid < 0)
                     CompileError::raise(expr->location, "Exceeded constant limit; simplify the code to compile");
