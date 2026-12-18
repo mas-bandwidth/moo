@@ -39,6 +39,7 @@ Hostile input:
 - a declaration file with a broken character after `declare`, `extern` or `type` is a parse error; it crashed the parser;
 - an attribute list in a declaration or a type (`declare x: @[checked] () -> ()`) no longer crashes the parser when it stores
   the concrete syntax tree;
+- `utf8` refuses a lead byte that asks for more than three more bytes before it shifts by it.
 
 ## v1.4.0 — 2026-11-27
 

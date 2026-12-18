@@ -113,4 +113,35 @@ TEST_CASE("AttributeListWithSyntaxTree")
     }
 }
 
+// A lead byte of 0xFF asks for seven more bytes, and was shifted by 35 before the count was checked. The answer is
+// the same without the repair on common machines; UBSan fails it.
+TEST_CASE("Utf8LongLeadByte")
+{
+    lua_State* L = luaL_newstate();
+    REQUIRE(L != nullptr);
+    luaL_openlibs(L);
+
+    CHECK(mooRun(L, R"(
+        local function refused(s, at)
+            local n, pos = utf8.len(s)
+            assert(n == nil and pos == at)
+        end
+        refused("\xFF\x80\x80\x80\x80\x80\x80\x80", 1)
+        refused("\xFE\x80\x80\x80\x80\x80\x80", 1)
+        refused("\xFC\x80\x80\x80\x80\x80", 1)
+        refused("\xF8\x80\x80\x80\x80", 1)
+        refused("a\xFF\x80\x80\x80\x80\x80\x80\x80", 2)
+        refused("\xED\xA0\x80", 1)
+        refused("\xF4\x90\x80\x80", 1)
+        assert(not pcall(utf8.codepoint, "\xFF\x80\x80\x80\x80\x80\x80\x80"))
+        local good = "\xC2\xA2\xE2\x82\xAC\xF0\x90\x8D\x88\xF4\x8F\xBF\xBF"
+        assert(utf8.len(good) == 4)
+        local a, b, c, d = utf8.codepoint(good, 1, -1)
+        assert(a == 0xA2 and b == 0x20AC and c == 0x10348 and d == 0x10FFFF)
+        return "OK"
+    )") == "OK");
+
+    lua_close(L);
+}
+
 TEST_SUITE_END();
