@@ -429,6 +429,28 @@ TEST_CASE("TostringIsShortestRoundTrip")
     CHECK(text(INT64_MAX) == "140737488355327.99998");
 }
 
+// a precision the formatter's buffers cannot hold is refused; the largest one it takes prints as C does
+TEST_CASE("FormatRefusesAPrecisionItCannotHold")
+{
+    const int64_t values[] = {0, 1, -1, 65535, 98304, INT64_MAX, -INT64_MAX};
+    char out[512], theirs[512];
+    for (char conv : {'f', 'e', 'E', 'g', 'G'})
+    {
+        for (int64_t n : values)
+        {
+            CHECK(moo_numformat(out, sizeof(out), ".100", conv, n) >= 0);
+            CHECK(moo_numformat(out, sizeof(out), "#.100", conv, n) >= 0);
+            for (const char* spec : {".101", ".120", ".99999999999999999999", "99999999999999999999", "99999999999999999999.3"})
+                CHECK_MESSAGE(moo_numformat(out, sizeof(out), spec, conv, n) == -1, std::string(spec) << conv << " of raw " << n);
+        }
+        char form[8];
+        snprintf(form, sizeof(form), "%%.100%c", conv);
+        snprintf(theirs, sizeof(theirs), form, 1.5);
+        REQUIRE(moo_numformat(out, sizeof(out), ".100", conv, 98304) >= 0);
+        CHECK(std::string(out) == std::string(theirs));
+    }
+}
+
 // DESIGN.md "string.format": C's %f %e %g on the exact value. Below 2^37 the double raw / 2^16 is the exact value, and
 // the C library prints a double exactly, rounding half to even, so it is the oracle.
 TEST_CASE("FormatMatchesCOnTheExactValue")

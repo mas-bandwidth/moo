@@ -59,6 +59,9 @@ inline char* putUintPadded(char* p, uint64_t v, int width)
     return p + width;
 }
 
+// the largest precision moo_numformat takes: its fixed buffers hold this many for every conversion
+const int kMaxPrecision = 100;
+
 } // namespace moo_format_detail
 
 // the shortest decimal that reads back to exactly n; returns the end (at most 34 characters, not terminated)
@@ -106,7 +109,8 @@ inline char* moo_numtostr(char* buf, fixed_t n)
 }
 
 // C's printf for a number: spec is the conversion's flags, width and precision (no '%'), conv one of f e E g G.
-// Writes at most cap - 1 characters and a terminating 0; returns the length (or -1 if it does not fit).
+// Writes at most cap - 1 characters and a terminating 0; returns the length, or -1 if it does not fit or the
+// precision is above moo_format_detail::kMaxPrecision (100).
 inline int moo_numformat(char* out, size_t cap, const char* spec, char conv, fixed_t n)
 {
     using namespace moo_format_detail;
@@ -123,14 +127,22 @@ inline int moo_numformat(char* out, size_t cap, const char* spec, char conv, fix
     }
     int width = 0;
     while (*s >= '0' && *s <= '9')
+    {
         width = width * 10 + (*s++ - '0');
+        if (size_t(width) >= cap || width > 100000000) // cannot fit; stop before the int overflows
+            return -1;
+    }
     int prec = 6;
     if (*s == '.')
     {
         ++s;
         prec = 0;
         while (*s >= '0' && *s <= '9')
+        {
             prec = prec * 10 + (*s++ - '0');
+            if (prec > kMaxPrecision)
+                return -1;
+        }
     }
 
     bool neg = n < 0;

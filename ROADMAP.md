@@ -187,9 +187,9 @@ Bugs found in use that are not fixed yet, each with its evidence.
 | feature | moo |
 |---|:---:|
 | moo-analyze is safe on its default worker threads | ❌ |
-| moo_numformat refuses a precision its buffers cannot hold | ❌ |
+| moo_numformat refuses a precision its buffers cannot hold | ✅ |
 | The hostile-input repairs are in a release | ❌ |
-| complete | 0% |
+| complete | 33% |
 
 [Source data](docs/roadmap.sexp)
 
