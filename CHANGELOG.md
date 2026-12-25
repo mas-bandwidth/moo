@@ -10,6 +10,8 @@ Added:
 
 Fixes:
 
+- in an AddressSanitizer build with its own allocator, the VM no longer gives back a page with blocks still poisoned,
+  which reported a use-after-poison when the host used the bytes again (inherited from Luau);
 - in a `LUA_USE_LONGJMP` build, an error part way through a constant table in `luau_load` leaked a temporary array
   (inherited from Luau);
 - the vendored `fixed` is v1.7.0, and every build defines `FIX_REQUIRE_CONSTANT`, so `FIX` of a variable does not

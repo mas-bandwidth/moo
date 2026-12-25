@@ -162,7 +162,8 @@ int nothing(lua_State*)
 
 int pushUnnamable(lua_State* L)
 {
-    std::string name(200000, 'n');
+    // static: the failure is a longjmp in a LUA_USE_LONGJMP build, which would not destroy a local
+    static const std::string name(200000, 'n');
     for (int i = 0; i < 4; ++i)
         lua_pushboolean(L, 1);
     lua_pushcclosurek(L, nothing, name.c_str(), 4, nullptr);

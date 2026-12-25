@@ -169,15 +169,16 @@ jobs:
       - name: conformance
         run: build/Luau.Conformance
 
-      # the work budget on (its 16 bytes move the determinism suite's pins, which are the default build's) and errors by
-      # longjmp, where the loader's test can fail: moo's own tests of what those change
-      - name: the work budget and longjmp errors
+      # the work budget on (its 16 bytes move the determinism suite's pins, which are the default build's), errors by
+      # longjmp, where the loader's test can fail, and AddressSanitizer, where the pages' can: moo's own tests of those
+      - name: the work budget, longjmp errors and AddressSanitizer
         run: |
           cmake -S . -B build-budget -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLUAU_WERROR=ON -DMOO_WORK_BUDGET=ON \
-            -DCMAKE_CXX_FLAGS=-DLUA_USE_LONGJMP=1 -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_FLAGS="-DLUA_USE_LONGJMP=1 -fsanitize=address" -DCMAKE_C_FLAGS=-fsanitize=address \
+            -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_C_COMPILER_LAUNCHER=${{ steps.cache.outputs.launcher }} -DCMAKE_CXX_COMPILER_LAUNCHER=${{ steps.cache.outputs.launcher }}
           cmake --build build-budget --target Moo.Test
-          build-budget/Moo.Test -ts=workbudget,statedigest,loader
+          build-budget/Moo.Test -ts=workbudget,statedigest,loader,pages
 
   # gcc with warnings as errors
   gcc:

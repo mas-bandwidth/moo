@@ -358,6 +358,10 @@ static void freepage(lua_State* L, lua_Page** pageset, lua_Page* page)
             *pageset = page->listnext;
     }
 
+    // moo: freed and never used blocks are still poisoned, and only free() lifts that: a host's own allocator hands the
+    // same bytes out again (DESIGN.md "Hostile input")
+    ASAN_UNPOISON_MEMORY_REGION(page, page->pageSize);
+
     // so long
     pagealloc<path, type>(g, page, page->pageSize, 0);
 }
