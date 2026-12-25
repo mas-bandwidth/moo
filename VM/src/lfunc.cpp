@@ -91,6 +91,10 @@ Closure* luaF_newCclosure(lua_State* L, int nelems, LuaTable* e)
     c->c.f = NULL;
     c->c.cont = NULL;
     c->c.debugname = NULL;
+    // moo: allocation of a debug name can fail before the caller fills the captures.
+    // Give the unreachable closure valid nil values for GC and state inspection.
+    for (int i = 0; i < nelems; ++i)
+        setnilvalue(&c->c.upvals[i]);
 
     return c;
 }

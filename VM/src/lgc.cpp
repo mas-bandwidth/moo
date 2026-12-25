@@ -167,8 +167,14 @@ LUAU_DYNAMIC_FASTFLAGVARIABLE(LuauGcHeapShrinkFix, false)
 static void removeentry(LuaNode* n)
 {
     LUAU_ASSERT(ttisnil(gval(n)));
-    if (iscollectable(gkey(n)))
+    if (iscollectable(gkey(n)) && ttype(gkey(n)) != LUA_TDEADKEY)
+    {
+        // moo: moo_statedigest_deletedkeys needs this identity after sweep. The nil value has
+        // no payload, and next() still needs the original key field for comparison.
+        uint64_t sequence = gcvalue(gkey(n))->gch.gcseq;
+        memcpy(&n->val.value, &sequence, sizeof(sequence));
         setttype(gkey(n), LUA_TDEADKEY); // dead key; remove it
+    }
 }
 
 static void reallymarkobject(global_State* g, GCObject* o)

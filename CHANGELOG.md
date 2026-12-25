@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Added:
+
+- `moo_statedigest` and `moo_statedigest_deletedkeys` (`moo.h`): a 64 bit digest of a VM that is not running, for a
+  host that records a run and checks its replay;
+
 Fixes:
 
 - in a `LUA_USE_LONGJMP` build, an error part way through a constant table in `luau_load` leaked a temporary array

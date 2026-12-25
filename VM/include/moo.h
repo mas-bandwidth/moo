@@ -29,6 +29,25 @@ LUA_API void moo_setrandomseed(lua_State* L, uint64_t seed);
 // tostring prints it as "table: #123".
 LUA_API uint64_t moo_objectseq(lua_State* L, int idx);
 
+// A digest of the VM's whole state, for a host that records a run and checks its replay, or compares two VMs
+// (docs/DESIGN.md, "State digest"). Call with the script thread, while no Lua is running. It reads the state without
+// allocating, collecting, changing the stack or calling Lua, in time linear in the VM's storage.
+typedef enum moo_StateDigestStatus
+{
+    MOO_STATE_DIGEST_COMPLETE = 0,
+    MOO_STATE_DIGEST_PARTIAL = 1,
+    MOO_STATE_DIGEST_INVALID = 2,
+} moo_StateDigestStatus;
+
+// Scheme 1 writes the digest and returns PARTIAL: it leaves out which C functions are installed and what they hold,
+// which keys were deleted from a table, the allocator's layout and some of the VM's own metadata.
+// INVALID (a null argument, or called while Lua runs) leaves *digest untouched.
+LUA_API moo_StateDigestStatus moo_statedigest(lua_State* thread, uint64_t* digest);
+
+// As moo_statedigest, and also covers the deleted keys that are objects, by creation sequence, before and after they
+// are swept: next() can still tell them apart. The two digests of one state differ in general; keep to one.
+LUA_API moo_StateDigestStatus moo_statedigest_deletedkeys(lua_State* thread, uint64_t* digest);
+
 // The boundary between host floating point and moo's number (docs/DESIGN.md, "Boundary"). A number
 // is the raw signed 64-bit Q48.16 value (fixed's fixed_t); its domain is [-INT64_MAX, INT64_MAX].
 #define MOO_NUMBER_OK 0

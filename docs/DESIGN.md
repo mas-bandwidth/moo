@@ -959,6 +959,17 @@ Each is detailed, with file and line, in [DETERMINISM.md](DETERMINISM.md):
   `tests/moo/coroutines.test.cpp`. The TLA+ model of their resume/yield/close/error
   states is `tla/Coroutines.tla`.
 
+## State digest
+
+`moo_statedigest` (`moo.h`) reads a VM that is not running and gives one 64 bit value of its state: typed values,
+creation sequences, table node order, closure captures, coroutine call frames, interned strings, buffers, the random
+generator and the collector's accounting. A host records it and compares a replay against it, so scheme 1's bytes do
+not change; a change to what it reads is a new scheme under a new name. Because it reads the collector's accounting,
+two VMs agree only while their collectors have run the same. It reads no dead object: where
+`moo_statedigest_deletedkeys` needs the identity of a deleted key after the sweep, the collector saves the key's
+creation sequence in the unused payload of the entry's `nil` value. A C closure's captures are `nil` from the moment it
+exists, so a capture is never read before it is set.
+
 ## Hostile input
 
 Whatever a script or a declaration file holds, the VM, the compiler and the parser answer with a value or an error, with
