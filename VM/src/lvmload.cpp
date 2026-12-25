@@ -612,9 +612,10 @@ static int loadsafe(
                 uint32_t keys = readVarInt(data, size, offset);
                 LuaTable* h = luaH_new(L, 0, keys);
 
-                TempBuffer<int32_t> nilKeys;
-                nilKeys.allocate(L, keys);
-                size_t nilKeysSize = 0;
+                // A VM allocation failure can longjmp out of loadsafe. Do not
+                // keep an owning C++ object inside that protected region.
+                size_t entries = offset;
+                bool hasNil = false;
 
                 for (uint32_t i = 0; i < keys; ++i)
                 {
@@ -626,7 +627,7 @@ static int loadsafe(
                         TValue* constant = &p->k[constantIdx];
                         if (ttisnil(constant))
                         {
-                            nilKeys[nilKeysSize++] = key;
+                            hasNil = true;
                         }
                         else
                         {
@@ -638,11 +639,21 @@ static int loadsafe(
                     setnvalue(val, 0);
                 }
 
-                for (size_t idx = 0; idx < nilKeysSize; idx++)
+                // Keep the original insertion order and placeholder values
+                // until the table is complete. Replay only tables with nils.
+                if (hasNil)
                 {
-                    int32_t key = nilKeys[idx];
-                    TValue* val = luaH_set(L, h, &p->k[key]);
-                    setnilvalue(val);
+                    for (uint32_t i = 0; i < keys; ++i)
+                    {
+                        int32_t key = readVarInt(data, size, entries);
+                        int32_t constantIdx = read<int32_t>(data, size, entries);
+                        if (constantIdx >= 0 && ttisnil(&p->k[constantIdx]))
+                        {
+                            TValue* val = luaH_set(L, h, &p->k[key]);
+                            setnilvalue(val);
+                        }
+                    }
+                    LUAU_ASSERT(entries == offset);
                 }
 
                 sethvalue(L, &p->k[j], h);

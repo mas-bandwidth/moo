@@ -4,6 +4,8 @@
 
 Fixes:
 
+- in a `LUA_USE_LONGJMP` build, an error part way through a constant table in `luau_load` leaked a temporary array
+  (inherited from Luau);
 - the vendored `fixed` is v1.7.0, and every build defines `FIX_REQUIRE_CONSTANT`, so `FIX` of a variable does not
   compile; no result changes;
 - `moo-analyze` no longer corrupts its heap when it checks on several threads: every check wrote its module's name into
