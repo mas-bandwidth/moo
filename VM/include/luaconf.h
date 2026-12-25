@@ -66,6 +66,13 @@
 #define LUA_USE_LONGJMP 0
 #endif
 
+// moo: 1 builds the work budget, lua_Callbacks::workremaining (lua.h; DESIGN.md "Work budget"). It adds a pointer to the
+// global state, so the VM's charged size, and with it the collector's pacing, differ from a build without it. Define it
+// the same for every file that includes the VM's headers.
+#ifndef MOO_WORK_BUDGET
+#define MOO_WORK_BUDGET 0
+#endif
+
 // LUA_IDSIZE gives the maximum size for the description of the source
 #ifndef LUA_IDSIZE
 #define LUA_IDSIZE 256

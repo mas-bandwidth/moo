@@ -1,6 +1,7 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 // This code is based on Lua 5.x implementation licensed under MIT License; see lua_LICENSE.txt for details
 #include "lualib.h"
+#include "lwork.h"
 
 #include "lapi.h"
 #include "lnumutils.h"
@@ -414,6 +415,8 @@ inline void sort_swap(lua_State* L, LuaTable* t, int i, int j)
     int n = t->sizearray;
     LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
 
+    moo_chargework(L, 1);
+
     // no barrier required because both elements are in the array before and after the swap
     TValue temp;
     setobj2s(L, &temp, &arr[i]);
@@ -426,6 +429,15 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
     TValue* arr = t->array;
     int n = t->sizearray;
     LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
+
+    moo_chargework(L, 1);
+    if (pred == luaV_lessthan && ttisstring(&arr[i]) && ttisstring(&arr[j]))
+    {
+        const TString* a = tsvalue(&arr[i]);
+        const TString* b = tsvalue(&arr[j]);
+        if (a != b && getstr(a)[0] == getstr(b)[0])
+            moo_chargework(L, a->len < b->len ? a->len : b->len);
+    }
 
     int res = pred(L, &arr[i], &arr[j]);
 

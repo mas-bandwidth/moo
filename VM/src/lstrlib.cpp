@@ -3,6 +3,7 @@
 #include "lualib.h"
 
 #include "lstring.h"
+#include "lwork.h"
 #include "moo_format.h"
 #include "moo.h"
 
@@ -232,6 +233,7 @@ static const char* classend(MatchState* ms, const char* p)
             p++;
         do
         { // look for a `]'
+            moo_chargework(ms->L, 1);
             if (p == ms->p_end)
                 luaL_error(ms->L, "malformed pattern (missing ']')");
             if (*(p++) == L_ESC && p < ms->p_end)
@@ -290,7 +292,7 @@ static int match_class(int c, int cl)
     return (islower(cl) ? res : !res);
 }
 
-static int matchbracketclass(int c, const char* p, const char* ec)
+static int matchbracketclass(lua_State* L, int c, const char* p, const char* ec)
 {
     int sig = 1;
     if (*(p + 1) == '^')
@@ -300,6 +302,7 @@ static int matchbracketclass(int c, const char* p, const char* ec)
     }
     while (++p < ec)
     {
+        moo_chargework(L, 1);
         if (*p == L_ESC)
         {
             p++;
@@ -320,6 +323,7 @@ static int matchbracketclass(int c, const char* p, const char* ec)
 
 static int singlematch(MatchState* ms, const char* s, const char* p, const char* ep)
 {
+    moo_chargework(ms->L, 1);
     if (s >= ms->src_end)
         return 0;
     else
@@ -332,7 +336,7 @@ static int singlematch(MatchState* ms, const char* s, const char* p, const char*
         case L_ESC:
             return match_class(c, uchar(*(p + 1)));
         case '[':
-            return matchbracketclass(c, p, ep - 1);
+            return matchbracketclass(ms->L, c, p, ep - 1);
         default:
             return (uchar(*p) == c);
         }
@@ -352,6 +356,7 @@ static const char* matchbalance(MatchState* ms, const char* s, const char* p)
         int cont = 1;
         while (++s < ms->src_end)
         {
+            moo_chargework(ms->L, 1);
             if (*s == e)
             {
                 if (--cont == 0)
@@ -423,10 +428,11 @@ static const char* match_capture(MatchState* ms, const char* s, int l)
     size_t len;
     l = check_capture(ms, l);
     len = ms->capture[l].len;
-    if ((size_t)(ms->src_end - s) >= len && memcmp(ms->capture[l].init, s, len) == 0)
-        return s + len;
-    else
+    if ((size_t)(ms->src_end - s) < len)
         return NULL;
+
+    moo_chargework(ms->L, len);
+    return memcmp(ms->capture[l].init, s, len) == 0 ? s + len : NULL;
 }
 
 static const char* match(MatchState* ms, const char* s, const char* p)
@@ -446,6 +452,7 @@ static const char* match(MatchState* ms, const char* s, const char* p)
     }
 
 init: // using goto's to optimize tail recursion
+    moo_chargework(L, 1);
     if (p != ms->p_end)
     { // end of pattern?
         switch (*p)
@@ -493,7 +500,7 @@ init: // using goto's to optimize tail recursion
                     luaL_error(ms->L, "missing '[' after '%%f' in pattern");
                 ep = classend(ms, p); // points to what is next
                 previous = (s == ms->src_init) ? '\0' : *(s - 1);
-                if (!matchbracketclass(uchar(previous), p, ep - 1) && matchbracketclass(uchar(*s), p, ep - 1))
+                if (!matchbracketclass(L, uchar(previous), p, ep - 1) && matchbracketclass(L, uchar(*s), p, ep - 1))
                 {
                     p = ep;
                     goto init; // return match(ms, s, ep);
@@ -579,7 +586,7 @@ init: // using goto's to optimize tail recursion
     return s;
 }
 
-static const char* lmemfind(const char* s1, size_t l1, const char* s2, size_t l2)
+static const char* lmemfind(lua_State* L, const char* s1, size_t l1, const char* s2, size_t l2)
 {
     if (l2 == 0)
         return s1; // empty strings are everywhere
@@ -590,8 +597,22 @@ static const char* lmemfind(const char* s1, size_t l1, const char* s2, size_t l2
         const char* init; // to search for a `*s2' inside `s1'
         l2--;             // 1st char will be checked by `memchr'
         l1 = l1 - l2;     // `s2' cannot be found after that
-        while (l1 > 0 && (init = (const char*)memchr(s1, *s2, l1)) != NULL)
+        while (l1 > 0)
         {
+            // Determine the advance with at most one small uncharged scan.
+            // Charge each candidate comparison by its maximum byte count.
+            size_t span = moo_metered(L) && l1 > 256 ? 256 : l1;
+            init = (const char*)memchr(s1, *s2, span);
+            if (!init)
+            {
+                moo_chargework(L, span);
+                s1 += span;
+                l1 -= span;
+                continue;
+            }
+
+            moo_chargework(L, size_t(init - s1) + 1);
+            moo_chargework(L, l2);
             init++; // 1st char is already checked
             if (memcmp(init, s2 + 1, l2) == 0)
                 return init - 1;
@@ -678,10 +699,13 @@ static int str_find_aux(lua_State* L, int find)
         return 1;
     }
     // explicit request or no special characters?
-    if (find && (lua_toboolean(L, 4) || nospecials(p, lp)))
+    const bool plain = find && lua_toboolean(L, 4);
+    if (find && !plain)
+        moo_chargework(L, lp);
+    if (find && (plain || nospecials(p, lp)))
     {
         // do a plain search
-        const char* s2 = lmemfind(s + init - 1, ls - init + 1, p, lp);
+        const char* s2 = lmemfind(L, s + init - 1, ls - init + 1, p, lp);
         if (s2)
         {
             lua_pushinteger(L, (int)(s2 - s + 1));

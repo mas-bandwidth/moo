@@ -2,6 +2,7 @@
 // This code is based on Lua 5.x implementation licensed under MIT License; see lua_LICENSE.txt for details
 #include "lclass.h"
 #include "lvm.h"
+#include "lwork.h"
 
 #include "lstate.h"
 #include "ltable.h"
@@ -116,6 +117,15 @@ LUAU_FASTFLAGVARIABLE(LuauFastpcallInterrupt)
         } \
     }
 
+// Charge once before dispatch. An opcode that continues as another opcode at
+// the same PC uses VM_CONTINUE and must not be charged a second time.
+#define VM_CHARGE_INSTRUCTION() \
+    if (LUAU_UNLIKELY(moo_workexhausted(L, 1))) \
+    { \
+        L->ci->savedpc = pc + 1; \
+        luaG_runerror(L, "script budget exhausted"); \
+    }
+
 #define VM_DISPATCH_OP(op) &&CASE_##op
 
 #define VM_DISPATCH_TABLE() \
@@ -160,11 +170,21 @@ LUAU_FASTFLAGVARIABLE(LuauFastpcallInterrupt)
  */
 #if VM_USE_CGOTO
 #define VM_CASE(op) CASE_##op:
-#define VM_NEXT() goto*(SingleStep ? &&dispatch : kDispatchTable[LUAU_INSN_OP(*pc)])
+#define VM_NEXT() \
+    do \
+    { \
+        VM_CHARGE_INSTRUCTION(); \
+        goto*(SingleStep ? &&dispatch : kDispatchTable[LUAU_INSN_OP(*pc)]); \
+    } while (false)
 #define VM_CONTINUE(op) goto* kDispatchTable[uint8_t(op)]
 #else
 #define VM_CASE(op) case op:
-#define VM_NEXT() goto dispatch
+#define VM_NEXT() \
+    do \
+    { \
+        VM_CHARGE_INSTRUCTION(); \
+        goto dispatch; \
+    } while (false)
 #define VM_CONTINUE(op) \
     dispatchOp = uint8_t(op); \
     goto dispatchContinue

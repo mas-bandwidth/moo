@@ -3,6 +3,7 @@
 #include "lclass.h"
 #include "lfunc.h"
 #include "lvm.h"
+#include "lwork.h"
 
 #include "lstate.h"
 #include "lstring.h"
@@ -272,6 +273,7 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
     int loop;
     for (loop = 0; loop < MAXTAGLOOP; loop++)
     {
+        moo_chargework(L, 1);
         const TValue* tm;
         if (ttistable(t))
         { // `t' is a table?

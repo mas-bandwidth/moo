@@ -91,15 +91,23 @@ int digestWhileRunning(lua_State* L)
 
 } // namespace
 
+// the collector's accounting is part of the digest, and the work budget adds to it
 TEST_CASE("SchemeOneDigestsArePinned")
 {
+#if MOO_WORK_BUDGET
+    const uint64_t plain = 15849552951679989234ull, keys = 902677478582486178ull;
+    const uint64_t collected = 10048089091928579292ull, collectedKeys = 9953727911418285639ull;
+#else
+    const uint64_t plain = 9520236155965232564ull, keys = 3634194846397918383ull;
+    const uint64_t collected = 15217791016800110537ull, collectedKeys = 979833006661379449ull;
+#endif
     State world(kWorld);
-    CHECK(world.digest() == 9520236155965232564ull);
-    CHECK(world.deletedKeys() == 3634194846397918383ull);
+    CHECK(world.digest() == plain);
+    CHECK(world.deletedKeys() == keys);
 
     lua_gc(world.L, LUA_GCCOLLECT, 0);
-    CHECK(world.digest() == 15217791016800110537ull);
-    CHECK(world.deletedKeys() == 979833006661379449ull);
+    CHECK(world.digest() == collected);
+    CHECK(world.deletedKeys() == collectedKeys);
 }
 
 TEST_CASE("TheDigestSeesAChangeAndChangesNothing")

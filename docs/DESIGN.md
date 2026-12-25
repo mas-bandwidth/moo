@@ -970,6 +970,18 @@ two VMs agree only while their collectors have run the same. It reads no dead ob
 creation sequence in the unused payload of the entry's `nil` value. A C closure's captures are `nil` from the moment it
 exists, so a capture is never read before it is set.
 
+## Work budget
+
+A host that runs scripts it does not trust can bound a call by work rather than by time, so every machine refuses at
+the same point. It is built with `MOO_WORK_BUDGET` 1 (CMake option of that name), off by default: the allowance
+pointer adds 16 bytes to the VM's charged size, so the collector paces differently with it, and a host that compares
+runs must keep the setting. The host points `lua_Callbacks::workremaining` at an `int64_t`. One unit is one VM
+instruction; a step, comparison or swap in the library; or a byte compared, charged at the most the comparison can
+read. Metered: the interpreter's dispatch, metamethod lookup chains, string pattern matching and plain search, and
+`table.sort`. Running out sets the allowance to -1 and raises "script budget exhausted", in every coroutine, again
+after a `pcall` catches it. It is not a wall-clock bound, and does not cover the collector, the compiler, bytecode
+loading, the stack or every library function.
+
 ## Hostile input
 
 Whatever a script or a declaration file holds, the VM, the compiler and the parser answer with a value or an error, with

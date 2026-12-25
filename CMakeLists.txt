@@ -151,6 +151,12 @@ target_link_libraries(Luau.Common INTERFACE Moo.Fixed)
 
 # moo: checked arithmetic (docs/DESIGN.md, "Overflow"): ON raises "number overflow in <op>" where release
 # saturates; AUTO follows assertions (on in Debug or with LUAU_ENABLE_ASSERT defined, off with NDEBUG); OFF never
+# moo: the work budget, off by default: it adds to the VM's charged size (docs/DESIGN.md, "Work budget")
+option(MOO_WORK_BUDGET "Build lua_Callbacks::workremaining, the work budget" OFF)
+if(MOO_WORK_BUDGET)
+    target_compile_definitions(Luau.Common INTERFACE MOO_WORK_BUDGET=1)
+endif()
+
 set(MOO_OVERFLOW_ERRORS AUTO CACHE STRING "Raise number overflow instead of saturating: AUTO (with assertions), ON or OFF")
 set_property(CACHE MOO_OVERFLOW_ERRORS PROPERTY STRINGS AUTO ON OFF)
 if(MOO_OVERFLOW_ERRORS STREQUAL "ON")

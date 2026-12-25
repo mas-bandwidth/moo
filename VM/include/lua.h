@@ -662,6 +662,13 @@ struct lua_Callbacks
 
     // gets called before a heap object (or array) is freed
     void (*onfree)(lua_State* L, void* block);
+
+#if MOO_WORK_BUDGET
+    // moo: the work allowance of the host's next protected calls, or null for none (DESIGN.md "Work budget"). Set it
+    // only while no Lua is running and keep the storage until the call returns. The VM counts it down, and sets it to
+    // -1 when it runs out.
+    int64_t* workremaining;
+#endif
 };
 typedef struct lua_Callbacks lua_Callbacks;
 

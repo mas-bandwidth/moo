@@ -4,6 +4,7 @@
 
 Added:
 
+- a work budget, `lua_Callbacks::workremaining`, in builds with `MOO_WORK_BUDGET` (off by default);
 - `moo_statedigest` and `moo_statedigest_deletedkeys` (`moo.h`): a 64 bit digest of a VM that is not running, for a
   host that records a run and checks its replay;
 

@@ -13,6 +13,8 @@
 // compile.
 #pragma once
 
+#include "luaconf.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -100,7 +102,11 @@ MOO_CANONICAL(LuauClass, 96);
 MOO_CANONICAL(LuauObject, 48);
 MOO_CANONICAL(CallInfo, 48);
 MOO_CANONICAL(lua_State, 144);
+#if MOO_WORK_BUDGET
+MOO_CANONICAL(global_State, 19440); // the work allowance pointer and its alignment
+#else
 MOO_CANONICAL(global_State, 19424); // layers 3c and 3d: ten more tags, ten more mt[] and ttname[] slots
+#endif
 
 #undef MOO_CANONICAL
 
