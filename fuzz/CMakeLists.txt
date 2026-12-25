@@ -29,7 +29,7 @@ add_executable(Moo.Fuzz.Format format.cpp)
 foreach(target Moo.Fuzz.Arith Moo.Fuzz.Number Moo.Fuzz.Format)
     target_compile_features(${target} PRIVATE cxx_std_17)
     target_include_directories(${target} PRIVATE ${MOO_FUZZ_INCLUDES})
-    target_compile_definitions(${target} PRIVATE FIX_SATURATE)
+    target_compile_definitions(${target} PRIVATE FIX_SATURATE FIX_REQUIRE_CONSTANT)
     target_compile_options(${target} PRIVATE
         $<$<COMPILE_LANGUAGE:CXX>:${MOO_FUZZ_OPTIONS}>
         $<$<COMPILE_LANGUAGE:C>:-fsanitize=address,undefined;-fno-omit-frame-pointer;-g2>)

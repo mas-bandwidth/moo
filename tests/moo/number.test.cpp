@@ -13,6 +13,11 @@
 #include "moo.h"
 #include "Luau/Compiler.h"
 
+// FIX( x ) of a variable would convert in floating point at run time; every build of moo refuses it (extern/fixed/NOTES.md)
+#if !defined(FIX_REQUIRE_CONSTANT)
+#error "moo compiles fixed.h with FIX_REQUIRE_CONSTANT"
+#endif
+
 #include <stdint.h>
 #include <string>
 #include <vector>

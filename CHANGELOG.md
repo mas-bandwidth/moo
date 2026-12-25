@@ -4,6 +4,8 @@
 
 Fixes:
 
+- the vendored `fixed` is v1.7.0, and every build defines `FIX_REQUIRE_CONSTANT`, so `FIX` of a variable does not
+  compile; no result changes;
 - `moo-analyze` no longer corrupts its heap when it checks on several threads: every check wrote its module's name into
   one shared `InternalErrorReporter` (inherited from Luau), so each now has its own copy;
 - `moo_numformat` refuses a precision above 100 instead of writing past its buffers.

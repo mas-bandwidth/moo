@@ -22,13 +22,11 @@
 set -euo pipefail
 
 FIXED_REPO="https://github.com/mas-bandwidth/fixed.git"
-# fixed main after #74: fixISqrt128High seeds from an integer estimate, so FIX_SQRT_SEED, fixed's
-# last floating point, is gone; every result is bit-identical. Also since v1.5.0: wide and time
-# follow fixed_t's overflow rule (#68), fixed_turn.h (#72), FIX( x ) takes only constants (#73).
-# Pinned by immutable commit rather than a branch.
-# moo: the commit fixed3d vendors (fixed3d #122); move both together.
-FIXED_PIN="ae8f2fb41921fa08d86d86ff6a7f6051243d3ed3"
-FIXED_VERSION="unreleased-ae8f2fb"
+# fixed v1.7.0: FIX( x ) is held to a constant only where the build defines FIX_REQUIRE_CONSTANT, as moo's does,
+# so a variable handed to FIX cannot put floating point in a running program. Pinned by immutable commit.
+# moo: the commit fixed3d vendors; move both together.
+FIXED_PIN="b7b16c56bbf7082bee5d2f720b039dd4a682f07d"
+FIXED_VERSION="v1.7.0"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$ROOT/extern/fixed"

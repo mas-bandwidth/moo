@@ -4,13 +4,12 @@ A **generated copy** of [mas-bandwidth/fixed](https://github.com/mas-bandwidth/f
 deterministic fixed-point library that moo's `number` is built on (docs/DESIGN.md,
 "Semantics").
 
-    Pinned at: unreleased-ae8f2fb  (ae8f2fb41921fa08d86d86ff6a7f6051243d3ed3)
+    Pinned at: v1.7.0  (b7b16c56bbf7082bee5d2f720b039dd4a682f07d)
 
-fixed main after #74: `fixISqrt128High` seeds from an integer estimate, so `FIX_SQRT_SEED`, fixed's last
-floating point, is gone, and every square root, length and normalize is bit-identical to the previous pin.
-Since the previous pin (v1.5.0, 8dda4fc) fixed also made wide and time follow `fixed_t`'s overflow rule (#68),
-added `fixed_turn.h` (#72) and made `FIX( x )` take only compile-time constants (#73). This is the commit
-fixed3d vendors (fixed3d #122), so a moo program and fixed3d's sim compute with the same C, bit for bit. moo compiles it with `FIX_SATURATE` (CMake target `Moo.Fixed`).
+fixed v1.7.0. Since the previous pin (ae8f2fb) `FIX( x )` refuses a variable only where the build defines
+`FIX_REQUIRE_CONSTANT`: without it a variable compiles and is converted in floating point at run time. moo defines
+it everywhere it compiles `fixed.h`. This is the commit fixed3d vendors, so a moo program and fixed3d's sim compute
+with the same C, bit for bit. moo compiles it with `FIX_SATURATE` (CMake target `Moo.Fixed`).
 
 ## Do not edit anything in this directory
 

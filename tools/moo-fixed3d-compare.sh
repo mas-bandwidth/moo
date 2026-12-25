@@ -45,7 +45,7 @@ if ! diff -r "$work/fixed3d/extern/fixed/include" "$root/extern/fixed/include" >
 fi
 echo "moo-fixed3d-compare: fixed3d $FIXED3D_PIN vendors the same fixed headers as moo"
 
-"$cxx" -std=c++17 -O2 -fwrapv -ffp-contract=off -DBOX3D_FIXED_SATURATE \
+"$cxx" -std=c++17 -O2 -fwrapv -ffp-contract=off -DBOX3D_FIXED_SATURATE -DFIX_REQUIRE_CONSTANT \
     -I"$work/fixed3d/include" -I"$work/fixed3d/extern/fixed/include" \
     -I"$root/VM/include" -I"$root/Compiler/include" -I"$root/Ast/include" -I"$root/Common/include" \
     "$root/tools/moo-fixed3d-compare/compare.cpp" \
