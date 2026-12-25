@@ -1,7 +1,21 @@
 # moo-analyze corrupts its heap on its default worker threads
 
-Status: open, not fixed. Recorded 2026-11-21. The roadmap row is `defects/analyzer-threads` in
-`docs/roadmap.sexp`.
+Status: cause fixed 2026-12-24, verified on Linux x86_64 only (see "Cause"). The roadmap row is
+`defects/analyzer-threads` in `docs/roadmap.sexp`.
+
+## Cause
+
+Inherited from upstream Luau. A `Frontend` has one `InternalErrorReporter`, and every check wrote
+its module's name into that reporter's `std::string moduleName`, from whichever worker thread ran
+it. Two assignments at once free the old buffer twice; later allocations are handed out twice,
+which is why the crash reports name other frames. AddressSanitizer on Linux x86_64 reported the
+double free at the assignment in `Luau::check` (`Analysis/src/Frontend.cpp`), in 1 of 110 runs over
+serialize.moo's test units with `-j8`. With the fix, 660 such runs reported nothing. Each check now
+has its own copy of the reporter. ThreadSanitizer also reported the id counters for blocked types,
+type packs and errors, which are now atomic. The test is `tests/MooAnalyzeThreads.test.cpp`.
+
+Not done: no run on macOS, where the crash was first seen, and the `-j1` workarounds stay until the
+pins that carry them move to a moo with this fix.
 
 ## Symptom
 
@@ -79,12 +93,6 @@ reading of two stack traces, not a finding.
   moved to GCC 15.2 on 2026-11-10 and moo's nightly then stayed red for twelve days without anyone
   noticing, so an analyzer crash in the nightly would also have gone unseen. A test written to
   catch this bug has to fail somewhere that is watched.
-
-## Not known yet
-
-- Whether the bug is inherited from upstream Luau at moo's merge base, or was introduced by moo's
-  changes to the analyzer builtins.
-- Whether it happens on Linux or Windows: every measurement so far is macOS on Apple silicon.
 
 ## Done means
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Fixes:
+
+- `moo-analyze` no longer corrupts its heap when it checks on several threads: every check wrote its module's name into
+  one shared `InternalErrorReporter` (inherited from Luau), so each now has its own copy;
+- `moo_numformat` refuses a precision above 100 instead of writing past its buffers.
+
 Zero floating point (docs/DESIGN.md, "Zero floating point"). Breaking C API changes:
 
 - the boundary takes IEEE-754 bit patterns: `moo_fromdoublebits`, `moo_fromfloatbits`, `moo_todoublebits` and

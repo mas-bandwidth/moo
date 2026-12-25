@@ -411,6 +411,7 @@ if(LUAU_BUILD_TESTS)
     target_compile_definitions(Luau.UnitTest PRIVATE DOCTEST_CONFIG_DOUBLE_STRINGIFY DOCTEST_CONFIG_USE_STD_HEADERS)
     target_include_directories(Luau.UnitTest PRIVATE extern)
     target_link_libraries(Luau.UnitTest PRIVATE Luau.Analysis Luau.CodeGen Luau.Compiler) # moo: Luau.Bytecode comes PUBLIC through Luau.Compiler
+    target_sources(Luau.UnitTest PRIVATE tests/MooAnalyzeThreads.test.cpp) # moo: the analyzer on several threads
 
     target_compile_options(Luau.Conformance PRIVATE ${LUAU_OPTIONS})
     target_compile_definitions(Luau.Conformance PRIVATE DOCTEST_CONFIG_DOUBLE_STRINGIFY DOCTEST_CONFIG_USE_STD_HEADERS)

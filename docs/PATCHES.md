@@ -113,7 +113,13 @@ edits them, except where a row above records the seam.
 | `Analysis/src/ConstraintSolver.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
 | `Analysis/src/DumpCFG.cpp` | a number node prints its raw value by moo's exact formatter (DESIGN.md "Zero floating point"). |
 | `Analysis/src/FragmentAutocomplete.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
-| `Analysis/src/Frontend.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
+| `Analysis/include/Luau/Type.h` | the pending expansion counter is atomic: types are made on several check threads (DESIGN.md "Analyzer"). |
+| `Analysis/src/Type.cpp` | the definition of that atomic counter (DESIGN.md "Analyzer"). |
+| `Analysis/include/Luau/TypePack.h` | the blocked pack counter is atomic (DESIGN.md "Analyzer"). |
+| `Analysis/src/TypePack.cpp` | the definition of that atomic counter (DESIGN.md "Analyzer"). |
+| `Analysis/include/Luau/Unifiable.h` | the error index counter is atomic (DESIGN.md "Analyzer"). |
+| `Analysis/src/Unifiable.cpp` | the free and error index counters are atomic (DESIGN.md "Analyzer"). |
+| `Analysis/src/Frontend.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"); each check writes its module name into its own copy of the error reporter, not the one every check thread shares (DESIGN.md "Analyzer"). |
 | `Analysis/src/TypeInfer.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
 | `Analysis/src/UserDefinedTypeFunction.cpp` | the double clock comes from `Luau/AnalysisClock.h` (DESIGN.md "Zero floating point"). |
 

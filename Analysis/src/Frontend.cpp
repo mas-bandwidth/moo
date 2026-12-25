@@ -1475,12 +1475,15 @@ void Frontend::checkSCCBuildQueueItem(BuildQueueItem& item)
 
     TypeCheckLimits typeCheckLimits = makeTypeCheckLimits(item.options);
 
-    UnifierSharedState unifierState{NotNull{&iceHandler}};
+    // moo: checks run on several threads and name their module here, so each has its own copy
+    InternalErrorReporter reporter = iceHandler;
+
+    UnifierSharedState unifierState{NotNull{&reporter}};
     unifierState.counters.recursionLimit = FInt::LuauTypeInferRecursionLimit;
     unifierState.counters.iterationLimit = typeCheckLimits.unifierIterationLimit.value_or(FInt::LuauTypeInferIterationLimit);
 
     Normalizer normalizer{scc->sharedArena.get(), builtinTypes, NotNull{&unifierState}, SolverMode::New};
-    TypeFunctionRuntime typeFunctionRuntime{NotNull{&iceHandler}, NotNull{&typeCheckLimits}};
+    TypeFunctionRuntime typeFunctionRuntime{NotNull{&reporter}, NotNull{&typeCheckLimits}};
     typeFunctionRuntime.allowEvaluation = true;
 
     // Per-module ConstraintGenerator data for this SCC that needs to be preserved for later use in the ConstraintSolver
@@ -1526,10 +1529,10 @@ void Frontend::checkSCCBuildQueueItem(BuildQueueItem& item)
         module->names = sourceModule.names;
         module->root = sourceModule.root;
 
-        iceHandler.moduleName = sourceModule.name;
+        reporter.moduleName = sourceModule.name;
 
         cgData[i].dfg = std::make_unique<DataFlowGraph>(
-            DataFlowGraphBuilder::build(sourceModule.root, NotNull{&module->defArena}, NotNull{&module->keyArena}, NotNull{&iceHandler})
+            DataFlowGraphBuilder::build(sourceModule.root, NotNull{&module->defArena}, NotNull{&module->keyArena}, NotNull{&reporter})
         );
 
         ScopePtr environmentScope = moduleInfo.environmentScope;
@@ -1546,7 +1549,7 @@ void Frontend::checkSCCBuildQueueItem(BuildQueueItem& item)
             NotNull{&typeFunctionRuntime},
             NotNull{&moduleResolver},
             builtinTypes,
-            NotNull{&iceHandler},
+            NotNull{&reporter},
             environmentScope ? environmentScope : globals.globalScope,
             globals.globalTypeFunctionScope,
             std::move(prepareModuleScopeWrap),
@@ -1612,7 +1615,7 @@ void Frontend::checkSCCBuildQueueItem(BuildQueueItem& item)
         std::move(mergedDeferredConstraints),
     };
 
-    Subtyping subtyping{builtinTypes, NotNull{scc->sharedArena.get()}, NotNull{&normalizer}, NotNull{&typeFunctionRuntime}, NotNull{&iceHandler}};
+    Subtyping subtyping{builtinTypes, NotNull{scc->sharedArena.get()}, NotNull{&normalizer}, NotNull{&typeFunctionRuntime}, NotNull{&reporter}};
 
     ConstraintSolver cs{
         NotNull{&normalizer},
@@ -1693,7 +1696,7 @@ void Frontend::checkSCCBuildQueueItem(BuildQueueItem& item)
                     Luau::checkNonStrict(
                         builtinTypes,
                         NotNull{&typeFunctionRuntime},
-                        NotNull{&iceHandler},
+                        NotNull{&reporter},
                         NotNull{&unifierState},
                         NotNull{cgData[i].dfg.get()},
                         NotNull{&typeCheckLimits},
@@ -1730,7 +1733,7 @@ void Frontend::checkSCCBuildQueueItem(BuildQueueItem& item)
 
         // Clone public interface
         unfreeze(module->interfaceTypes);
-        module->clonePublicInterface(builtinTypes, iceHandler, SolverMode::New);
+        module->clonePublicInterface(builtinTypes, reporter, SolverMode::New);
 
         if (module->mode == Mode::NoCheck)
         {
@@ -2308,7 +2311,10 @@ ModulePtr check(
     module->names = sourceModule.names;
     module->root = sourceModule.root;
 
-    iceHandler->moduleName = sourceModule.name;
+    // moo: the caller's reporter is shared by every check thread; writing the module name into it frees one string twice
+    InternalErrorReporter reporter = *iceHandler;
+    reporter.moduleName = sourceModule.name;
+    iceHandler = NotNull{&reporter};
 
     std::unique_ptr<DcrLogger> logger;
     if (recordJsonLog)
@@ -2595,11 +2601,14 @@ ModulePtr Frontend::check(
     }
     else
     {
+        // moo: TypeChecker names its module in the reporter, so each check thread needs its own
+        InternalErrorReporter reporter = iceHandler;
+
         TypeChecker typeChecker(
             forAutocomplete ? globalsForAutocomplete.globalScope : globals.globalScope,
             forAutocomplete ? &moduleResolverForAutocomplete : &moduleResolver,
             builtinTypes,
-            &iceHandler
+            &reporter
         );
 
         if (prepareModuleScope)

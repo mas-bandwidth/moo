@@ -8,7 +8,8 @@ namespace Luau
 namespace Unifiable
 {
 
-static int nextIndex = 0;
+// moo: indices are handed out on several check threads
+static std::atomic<int> nextIndex = 0;
 
 int freshIndex()
 {
@@ -22,7 +23,7 @@ Error<Id>::Error()
 }
 
 template<typename Id>
-int Error<Id>::nextIndex = 0;
+std::atomic<int> Error<Id>::nextIndex = 0;
 
 template struct Error<TypeId>;
 template struct Error<TypePackId>;

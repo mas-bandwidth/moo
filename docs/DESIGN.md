@@ -666,6 +666,10 @@ agree; `moo-analyze` gains the literal-below-resolution warning. Layer 3b adds `
 `transform` as builtin extern types, defined the way Luau already defines `vector`, with their operators
 as metamethods; `quat.slerp` is not declared while the VM refuses it.
 
+Checks run on several threads, so what a check writes is its own: each has a copy of the Frontend's
+`InternalErrorReporter`, where it names its module, and the id counters that types, packs and errors are
+numbered from are atomic.
+
 ## vec3, quat and transform (layer 3b)
 
 Luau's `vector` is three float32 components packed into the `TValue`. moo removes it in layer 3
